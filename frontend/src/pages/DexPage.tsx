@@ -288,31 +288,33 @@ export default function DexPage() {
   }, [tokenOptions, tokenQuery])
 
   const tokenIn: TokenOpt =
-    tokenOptions.find((o) => o.address === inAddr) ??
+    tokenOptions.find((o) => o.address.toLowerCase() === inAddr.toLowerCase()) ??
     {
-      address: inAddr,
-      symbol: inAddr === ADDR.weth.toLowerCase() ? 'QMS' : shortAddr(inAddr),
+      address: inAddr.toLowerCase(),
+      symbol: inAddr.toLowerCase() === ADDR.weth.toLowerCase() ? 'QMS' : shortAddr(inAddr),
       decimals: 18,
       source: 'manual',
-      native: inAddr === ADDR.weth.toLowerCase(),
+      native: inAddr.toLowerCase() === ADDR.weth.toLowerCase(),
     }
   const tokenOut: TokenOpt =
-    tokenOptions.find((o) => o.address === outAddr) ??
+    tokenOptions.find((o) => o.address.toLowerCase() === outAddr.toLowerCase()) ??
     {
-      address: outAddr,
-      symbol: outAddr === ADDR.weth.toLowerCase() ? 'QMS' : shortAddr(outAddr),
+      address: outAddr.toLowerCase(),
+      symbol: outAddr.toLowerCase() === ADDR.weth.toLowerCase() ? 'QMS' : shortAddr(outAddr),
       decimals: 18,
       source: 'manual',
-      native: outAddr === ADDR.weth.toLowerCase(),
+      native: outAddr.toLowerCase() === ADDR.weth.toLowerCase(),
     }
 
   function handleSelectIn(v: string) {
-    if (v === outAddr) setOutAddr(inAddr)
-    setInAddr(v)
+    const next = v.toLowerCase()
+    if (next === outAddr.toLowerCase()) setOutAddr(inAddr)
+    setInAddr(next)
   }
   function handleSelectOut(v: string) {
-    if (v === inAddr) setInAddr(outAddr)
-    setOutAddr(v)
+    const next = v.toLowerCase()
+    if (next === inAddr.toLowerCase()) setInAddr(outAddr)
+    setOutAddr(next)
   }
 
   function pickSearchResult(addr: string, side: 'in' | 'out') {
@@ -758,7 +760,7 @@ export default function DexPage() {
               Max
             </button>
           )}
-          <TokenSelect options={tokenOptions} value={inAddr} onChange={handleSelectIn} label="From token" />
+          <TokenSelect options={tokenOptions} value={tokenIn.address} onChange={handleSelectIn} label="From token" />
         </div>
         <div className="muted small">
           Balance: {fmtUnitsShort(balInValue, tokenIn.decimals)} {tokenIn.symbol}
@@ -797,7 +799,7 @@ export default function DexPage() {
           <div className="input grow readonly-box numbers">
             {expectedOut !== undefined ? fmtUnitsShort(expectedOut, tokenOut.decimals, 8) : '-'}
           </div>
-          <TokenSelect options={tokenOptions} value={outAddr} onChange={handleSelectOut} label="To token" />
+          <TokenSelect options={tokenOptions} value={tokenOut.address} onChange={handleSelectOut} label="To token" />
         </div>
         <div className="muted small">
           Balance: {fmtUnitsShort(balOutValue, tokenOut.decimals)} {tokenOut.symbol}
