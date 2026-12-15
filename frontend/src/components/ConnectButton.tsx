@@ -11,26 +11,34 @@ function detectInstalled(): Record<string, boolean> {
   if (typeof window === 'undefined') return {}
   const w = window as any
   const eth = w.ethereum
-  const isOkx = Boolean(eth?.isOKXWallet || eth?.isOkxWallet || w.okxwallet?.ethereum)
-  const isRabby = Boolean(eth?.isRabby || w.rabby?.ethereum)
-  let isMetaMask = false
-  if (eth?.isMetaMask) {
-    isMetaMask = !isRabby && !isOkx && !eth?.isBraveWallet
-  }
+  const candidates: any[] = [
+    eth,
+    ...(Array.isArray(eth?.providers) ? eth.providers : []),
+    w.rabby?.ethereum,
+    w.okxwallet?.ethereum,
+  ].filter(Boolean)
+  const isOkx = candidates.some((p) => p?.isOKXWallet || p?.isOkxWallet)
+  const isRabby = candidates.some((p) => p?.isRabby)
+  const isMetaMask = candidates.some(
+    (p) =>
+      p?.isMetaMask && !p?.isRabby && !p?.isOKXWallet && !p?.isOkxWallet && !p?.isBraveWallet,
+  )
   return {
     metaMask: isMetaMask,
     rabby: isRabby,
     okxWallet: isOkx,
-    injected: Boolean(eth || w.okxwallet?.ethereum || w.rabby?.ethereum),
+    injected: candidates.length > 0,
   }
 }
 
-function walletBadge(id: string): { letter: string; className: string; sub: string; pill?: string } {
-  if (id === 'metaMask') return { letter: 'M', className: 'wallet-letter-amber', sub: 'Browser extension & mobile', pill: 'Popular' }
-  if (id === 'rabby') return { letter: 'R', className: 'wallet-letter-purple', sub: 'Multi-chain security extension', pill: 'DeFi Pro' }
-  if (id === 'okxWallet') return { letter: 'O', className: 'wallet-letter-slate', sub: 'Multi-chain wallet extension', pill: 'Multi-chain' }
-  return { letter: 'W', className: 'wallet-letter-purple', sub: 'Browser wallet' }
+function walletBadge(id: string): { letter: string; className: string; sub: string } {
+  if (id === 'metaMask') return { letter: 'M', className: 'wallet-letter-amber', sub: 'Browser extension & mobile' }
+  if (id === 'rabby') return { letter: 'R', className: 'wallet-letter-purple', sub: 'Multi-chain security extension' }
+  if (id === 'okxWallet') return { letter: 'O', className: 'wallet-letter-slate', sub: 'Multi-chain wallet extension' }
+  return { letter: 'W', className: 'wallet-letter-purple', sub: 'Any installed browser wallet' }
 }
+
+const WALLET_IDS = ['metaMask', 'rabby', 'okxWallet', 'injected'] as const
 
 export default function ConnectButton() {
   const { address, isConnected, chainId, connector } = useAccount()
@@ -52,10 +60,14 @@ export default function ConnectButton() {
 
   const visibleConnectors = useMemo(() => {
     const specificDetected = installed.metaMask || installed.rabby || installed.okxWallet
-    return connectors.filter((c) => {
-      if (c.id === 'injected' && specificDetected) return false
-      return true
-    })
+    return connectors
+      .filter((c) => (WALLET_IDS as readonly string[]).includes(c.id))
+      .filter((c) => !(c.id === 'injected' && specificDetected))
+      .sort(
+        (a, b) =>
+          WALLET_IDS.indexOf(a.id as (typeof WALLET_IDS)[number]) -
+          WALLET_IDS.indexOf(b.id as (typeof WALLET_IDS)[number]),
+      )
   }, [connectors, installed])
 
   function isConnectorDetected(id: string): boolean {
@@ -140,13 +152,13 @@ export default function ConnectButton() {
                       <span className={`wallet-letter ${meta.className}`}>{meta.letter}</span>
                     )}
                     <span className="grow" style={{ textAlign: 'left' }}>
-                      <span style={{ display: 'block', fontWeight: 750 }}>{c.name}</span>
+                      <span style={{ display: 'block', fontWeight: 750 }}>
+                        {c.id === 'injected' ? 'Browser wallet' : c.name}
+                      </span>
                       <span className="muted small" style={{ display: 'block' }}>{meta.sub}</span>
                     </span>
                     {detected ? (
                       <span className="badge badge-ok"><Check size={12} /> Detected</span>
-                    ) : meta.pill ? (
-                      <span className="badge">{meta.pill}</span>
                     ) : (
                       <span className="badge">Not detected</span>
                     )}

@@ -61,8 +61,27 @@ export const qmsTestnet = defineChain({
 
 export const wagmiConfig = createConfig({
   chains: [qmsTestnet],
+  // EIP-6963 discovery would add a second connector for every installed
+  // wallet (Rabby, OKX, Phantom, SubWallet, ...). The picker below lists an
+  // explicit, curated set instead so wallets never appear twice.
+  multiInjectedProviderDiscovery: false,
   connectors: [
-    injected({ target: 'metaMask' }),
+    injected({
+      target: {
+        id: 'metaMask',
+        name: 'MetaMask',
+        provider(window: any) {
+          const eth = window?.ethereum
+          // MetaMask exposes the other injected wallets in `providers` when
+          // several extensions share the page.
+          const candidates = [eth, ...(Array.isArray(eth?.providers) ? eth.providers : [])]
+          return candidates.find(
+            (p: any) =>
+              p?.isMetaMask && !p.isRabby && !p.isOKXWallet && !p.isOkxWallet && !p.isBraveWallet,
+          )
+        },
+      },
+    }),
     injected({
       shimDisconnect: false,
       target: {
