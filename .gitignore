@@ -1,0 +1,26 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Local build output and dependencies
+node_modules/
+frontend/dist/
+contracts/lib/
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+indexer/target/
+vendor/
+
+# Local indexer data
+indexer/*.db
+indexer/*.db-wal
+indexer/*.db-shm
+indexer/*.log
+indexer/*.bak-*
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+*.log

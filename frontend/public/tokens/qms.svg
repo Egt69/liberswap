@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="QMS logo">
+  <rect width="512" height="512" fill="#7b5bff" />
+  <path fill="#ffffff" d="M140 112h232a28 28 0 0 1 28 28v232a28 28 0 0 1-28 28H140a28 28 0 0 1-28-28V140a28 28 0 0 1 28-28Zm28 56v176h176V168H168Z" />
+  <rect x="236" y="84" width="40" height="40" rx="7" fill="#ffffff" />
+  <rect x="236" y="388" width="40" height="40" rx="7" fill="#ffffff" />
+  <rect x="84" y="236" width="40" height="40" rx="7" fill="#ffffff" />
+  <rect x="388" y="236" width="40" height="40" rx="7" fill="#ffffff" />
+</svg>

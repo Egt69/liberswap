@@ -1,0 +1,7 @@
+# Never upload local secrets or non-frontend code to Vercel.
+.env
+.env.*
+contracts
+indexer
+vendor
+scripts

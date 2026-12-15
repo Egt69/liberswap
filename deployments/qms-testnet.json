@@ -1,0 +1,102 @@
+{
+  "chainId": 19480,
+  "rpcUrl": "https://rpc.testnet.qms.finance",
+  "explorerUrl": "https://testnet.qmsscan.io",
+  "deployer": "0xf522B60b3DE9DFd89488FF237F2C55f1D79a27F9",
+  "kUSDC": "0x5C903C36E3Fa2620c3AC55da38A9E794A5aCAB67",
+  "kUSDT": "0x5cA17eA8209c1C3c391E2A9F190D91e37F56f47c",
+  "factory": "0x056F558AE03765845BDa838d6381cA1873B63744",
+  "router": "0xB425A4454917be86c8799daA4101aFa53a5fD237",
+  "weth": "0xe614E89CdaCe39a980d0C22dEeFa53B88Ba6de89",
+  "wethNote": "WETH9 deployed by DeploySimpleScript (standard wrapper for native QMS)",
+  "pair_kUSDC_kUSDT": "0x9eEa0020B5e30E9B6a3DFFB0f38723155c275F81",
+  "pair_weth_kusdc": "0xea498B0D1340F65f6DF8dc58A27488253806606e",
+  "pair_weth_kusdt": "0x06d4A9Bf3643c0bdbAA10E15C82D77b64e73F2CE",
+  "launchFactory": "0xE28b660d434D4279cF50871F7fBA8963877A4937",
+  "testFaucet": "0xD46C4d6Bfd8116dD3d34fe1085145De19F4f26db",
+  "qwapFactory": "0x2654735749D263ae355565a448d75c7D4184646b",
+  "qwapRouter": "0x59Ca63b6C1e0B42377edB27d93AA9c1a211f1cb1",
+  "qwapWQMS": "0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34",
+  "qwapTokens": [
+    {
+      "symbol": "USDC",
+      "name": "USD Coin",
+      "address": "0xDd4D61DF875cc613E1372c78827a5F4C2741bf11",
+      "decimals": 6
+    },
+    {
+      "symbol": "USDT",
+      "name": "Tether USD",
+      "address": "0x5d1386fc130143f92511bc2d18124d3e414ed429",
+      "decimals": 6
+    },
+    {
+      "symbol": "WBTC",
+      "name": "Wrapped Bitcoin",
+      "address": "0x5ebfe302200a5b22e182a5c0d10444fe44b2a678",
+      "decimals": 8
+    },
+    {
+      "symbol": "WETH",
+      "name": "Wrapped Ether",
+      "address": "0x43d7c8434a5290a32c8725224870ad6f85132a31",
+      "decimals": 18
+    },
+    {
+      "symbol": "WQMS",
+      "name": "Wrapped QMS",
+      "address": "0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34",
+      "decimals": 18
+    }
+  ],
+  "qwapPools": [
+    {
+      "pair": "0x4ae472f37d948a0b5cb619868300e50217e31f10",
+      "a": "0x5d1386fc130143f92511bc2d18124d3e414ed429",
+      "b": "0xDd4D61DF875cc613E1372c78827a5F4C2741bf11",
+      "label": "USDT/USDC"
+    },
+    {
+      "pair": "0x459e79fb4b44b97504942beeee08f947b721c5bd",
+      "a": "0x43d7c8434a5290a32c8725224870ad6f85132a31",
+      "b": "0x5ebfe302200a5b22e182a5c0d10444fe44b2a678",
+      "label": "WETH/WBTC"
+    },
+    {
+      "pair": "0x4b27678442acd1c273dba99e250efdc6feebdb10",
+      "a": "0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34",
+      "b": "0xDd4D61DF875cc613E1372c78827a5F4C2741bf11",
+      "label": "WQMS/USDC"
+    },
+    {
+      "pair": "0x9e8529d158e1fccf8fb4187c1c732e7aaf01ae98",
+      "a": "0x5d1386fc130143f92511bc2d18124d3e414ed429",
+      "b": "0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34",
+      "label": "USDT/WQMS"
+    },
+    {
+      "pair": "0x88e0b9c54aa4b8c7ef85e4bfcb0a1931ae70bd25",
+      "a": "0x5ebfe302200a5b22e182a5c0d10444fe44b2a678",
+      "b": "0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34",
+      "label": "WBTC/WQMS"
+    },
+    {
+      "pair": "0xe9c81131e4165075aa6697869be558450b2f35e7",
+      "a": "0x43d7c8434a5290a32c8725224870ad6f85132a31",
+      "b": "0x9AA510295aC664A3d5A3182a3eFe959DE2B12c34",
+      "label": "WETH/WQMS"
+    }
+  ],
+  "sourceVerifiedBlockscout": false,
+  "stablecoin": {
+    "lUSD": "0xC3217b010Eb11c35392812757687d960a80458ef",
+    "nativeOracle": "0xC0A6af37A7F210900f107D8a3c5dB0D6e9F50C9F",
+    "nativePriceUsd8": 100000000000,
+    "note": "Testnet CDP. WETH + native QMS collateral. Admin-updated mock oracles. Not a production stablecoin.",
+    "pair_lUSD_weth": "0x0e41877405fD3928ddE82390065b10BE004954e7",
+    "tcol": "0xe614E89CdaCe39a980d0C22dEeFa53B88Ba6de89",
+    "tcolOracle": "0x4A5d6BA0AF3f4030477B52332750F31118ff8C99",
+    "vault": "0x1De24A07D0BD287d2d0eEE1c646b9ddc2809eD78",
+    "wethPriceUsd8": 100000000000
+  }
+}

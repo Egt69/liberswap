@@ -1,0 +1,12 @@
+.git
+.env
+frontend/node_modules
+frontend/dist
+indexer/target
+indexer/*.db
+indexer/*.db-wal
+indexer/*.db-shm
+contracts/lib
+contracts/out
+contracts/cache
+vendor

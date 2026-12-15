@@ -1,0 +1,196 @@
+import { useCallback, useState } from 'react'
+import { encodeFunctionData, type Abi, type Address } from 'viem'
+import { useAccount, usePublicClient, useWalletClient } from 'wagmi'
+import { qmsTestnet } from './chain'
+
+export type TxStatus = 'idle' | 'preparing' | 'signing' | 'pending' | 'success' | 'error'
+
+export interface TxState {
+  status: TxStatus
+  message: string
+  hash?: string
+}
+
+export interface ContractCall {
+  address: Address
+  abi: Abi
+  functionName: string
+  args?: readonly unknown[]
+  value?: bigint
+}
+
+function collectMessages(e: unknown): string {
+  const parts: string[] = []
+  let cur: unknown = e
+  for (let i = 0; i < 6 && cur; i++) {
+    if (typeof cur === 'string') {
+      parts.push(cur)
+      break
+    }
+    if (typeof cur === 'object') {
+      const o = cur as Record<string, unknown>
+      for (const k of ['shortMessage', 'message', 'reason', 'name']) {
+        const v = o[k]
+        if (typeof v === 'string' && v.length > 0) parts.push(v)
+      }
+      cur = o.cause ?? o.error ?? null
+    } else {
+      break
+    }
+  }
+  return parts.join(' | ')
+}
+
+export function humanizeError(e: unknown): string {
+  const raw = collectMessages(e)
+  const s = raw.toLowerCase()
+  if (s.includes('account is undefined or null'))
+    return 'Wallet returned no account. Unlock your wallet, select an account, then try connecting again.'
+  if (s.includes('connector not found')) return 'No browser wallet found. Install MetaMask first.'
+  if (s.includes('providernotfounderror') || s.includes('provider not found'))
+    return 'Wallet not detected in this browser. Install Rabby, OKX Wallet, or MetaMask, then refresh.'
+  if (s.includes('failed to connect')) return 'Failed to connect wallet. Please try again.'
+  if (s.includes('insufficient allowance') || s.includes('transfer amount exceeds allowance'))
+    return 'Allowance is too low. Click Approve first, then try again.'
+  if (s.includes('user rejected') || s.includes('rejected the request') || s.includes('denied'))
+    return 'Transaction rejected in wallet.'
+  if (s.includes('insufficient funds') || s.includes('exceeds balance for gas'))
+    return 'Not enough QMS for gas or transaction value.'
+  if (s.includes('transfer amount exceeds balance') || s.includes('insufficient balance'))
+    return 'Not enough token balance for this amount.'
+  if (s.includes('insufficient_output_amount') || s.includes('insufficient output amount'))
+    return 'Swap output is below your minimum. Price moved. Raise slippage slightly or use a smaller amount.'
+  if (s.includes('insufficient input amount')) return 'Swap input is too small for this pool.'
+  if (s.includes('expired') || s.includes('deadline'))
+    return 'Transaction deadline passed. Please submit again.'
+  if (s.includes('uniswapv2: k'))
+    return 'Swap rejected by the pool curve (K). Price moved. Try again with higher slippage.'
+  if (s.includes('nothing to claim'))
+    return 'Nothing to claim. This wallet has no faucet token ready yet. Wait for the 6-hour cooldown.'
+  if (s.includes('cooldown active')) return 'This faucet token was claimed recently. Try again after the 6-hour cooldown.'
+  if (s.includes('already claimed')) return 'This token has already been claimed in this cooldown window.'
+  if (s.includes('vault: exceeds max debt'))
+    return 'Mint exceeds the maximum debt allowed by your collateral. Deposit more collateral or mint less.'
+  if (s.includes('vault: below minimum collateral ratio'))
+    return 'This withdrawal would drop your vault below the minimum collateral ratio. Repay debt or withdraw less.'
+  if (s.includes('vault: stale price') || s.includes('vault: invalid price'))
+    return 'The price oracle is stale or unavailable right now. Try again once prices are refreshed.'
+  if (s.includes('vault: not liquidatable'))
+    return 'This vault is not liquidatable at the current prices.'
+  if (s.includes('vault: repay too small'))
+    return 'Repay at least 1% of the debt, or repay the full debt.'
+  if (s.includes('vault: insufficient'))
+    return 'The vault does not hold enough of that collateral for this action.'
+  if (s.includes('vault: no debt')) return 'This vault has no outstanding debt.'
+  if (s.includes('launchfactory: empty name') || s.includes('launchfactory: empty symbol'))
+    return 'Token name and symbol are required.'
+  if (s.includes('launchfactory: zero supply') || s.includes('launchfactory: zero quote liquidity'))
+    return 'Total supply and liquidity amounts must be greater than zero.'
+  if (s.includes('launchfactory: bad token minimum') || s.includes('launchfactory: bad quote minimum'))
+    return 'Slippage is too high for this launch. Lower slippage and try again.'
+  if (s.includes('nonce too low') || s.includes('nonce has already been used'))
+    return 'This transaction nonce was already used. Refresh the page and try again.'
+  if (s.includes('already known') || s.includes('transaction already exists'))
+    return 'This transaction is already pending in your wallet. Wait for it to confirm.'
+  if (
+    s.includes('safeerc20') ||
+    s.includes('transfer_from_failed') ||
+    s.includes('transferfrom failed') ||
+    s.includes('stf')
+  )
+    return 'Token transfer failed. Check your balance and allowance, then try again.'
+  if (s.includes('chain') && s.includes('not supported'))
+    return `Wrong network. Switch your wallet to ${qmsTestnet.name} (chain ID ${qmsTestnet.id}).`
+  const clean = raw.replace(/\s+/g, ' ').trim()
+  if (clean.length > 0) return clean.slice(0, 500)
+  return 'Transaction failed. Please try again.'
+}
+
+export function useTx() {
+  const publicClient = usePublicClient()
+  const walletResult = useWalletClient() as unknown as Record<string, unknown>
+  const walletClient = ((walletResult.data ?? walletResult.walletClient) as any) || null
+  const { address } = useAccount()
+  const [state, setState] = useState<TxState>({ status: 'idle', message: '' })
+
+  const reset = useCallback(() => setState({ status: 'idle', message: '' }), [])
+
+  const run = useCallback(
+    async (call: ContractCall, onSuccess?: () => void, successMessage = 'Success.'): Promise<boolean> => {
+      if (!address) {
+        setState({ status: 'error', message: 'Connect your wallet first.' })
+        return false
+      }
+      if (!publicClient || !walletClient) {
+        setState({ status: 'error', message: 'Wallet connection is not ready. Please try again.' })
+        return false
+      }
+      try {
+        setState({ status: 'preparing', message: 'Preparing gas and checking the transaction...' })
+        const data = encodeFunctionData(call as any)
+        let gas: bigint
+        let maxFeePerGas: bigint
+        let maxPriorityFeePerGas: bigint
+        const estimated = await publicClient.estimateGas({
+          account: address,
+          to: call.address,
+          data,
+          value: call.value,
+        } as any)
+        gas = (estimated * 120n) / 100n
+        if (gas < 21000n) gas = 21000n
+        const block = await publicClient.getBlock({ blockTag: 'latest' }).catch(() => null)
+        let priority = 100000000n
+        try {
+          const est = await (publicClient as any).estimateMaxPriorityFeePerGas()
+          if (typeof est === 'bigint' && est > 0n) priority = est
+        } catch {
+          // Fall back to 0.1 gwei priority fee.
+        }
+        const baseFee = (block as any)?.baseFeePerGas ?? 0n
+        maxPriorityFeePerGas = priority
+        maxFeePerGas = baseFee * 2n + priority
+        if (maxFeePerGas < maxPriorityFeePerGas) maxFeePerGas = maxPriorityFeePerGas
+
+        setState({ status: 'signing', message: 'Waiting for wallet signature...' })
+        const hash: string = await walletClient.writeContract({
+          chain: qmsTestnet,
+          account: address,
+          address: call.address,
+          abi: call.abi,
+          functionName: call.functionName,
+          args: call.args ?? [],
+          value: call.value,
+          gas,
+          maxFeePerGas,
+          maxPriorityFeePerGas,
+        } as any)
+
+        setState({ status: 'pending', message: 'Transaction sent. Waiting for chain confirmation...', hash })
+        try {
+          const receipt = await publicClient.waitForTransactionReceipt({ hash: hash as any })
+          if (receipt.status !== 'success') {
+            setState({ status: 'error', message: 'Transaction reverted on-chain.', hash })
+            return false
+          }
+        } catch (waitErr) {
+          setState({
+            status: 'error',
+            message: `Transaction ${hash} was sent, but the receipt has not appeared yet. Check the hash on QMSScan before resending. Detail: ${humanizeError(waitErr)}`,
+            hash,
+          })
+          return false
+        }
+        setState({ status: 'success', message: successMessage, hash })
+        onSuccess?.()
+        return true
+      } catch (e) {
+        setState({ status: 'error', message: humanizeError(e) })
+        return false
+      }
+    },
+    [address, publicClient, walletClient],
+  )
+
+  return { state, run, reset }
+}
