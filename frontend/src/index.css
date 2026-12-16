@@ -144,11 +144,11 @@ html.light .brand-logo-wrap .logo-for-dark { display: none; }
 html.light .brand-logo-wrap .logo-for-light { display: block; }
 
 .top-nav {
-  position: absolute; left: 50%; top: 0; bottom: 0;
-  transform: translateX(-50%);
   display: flex; align-items: stretch;
-  gap: 1px; margin: 0;
+  gap: 1px; margin: 0 auto; min-width: 0;
+  overflow-x: auto; scrollbar-width: none;
 }
+.top-nav::-webkit-scrollbar { display: none; }
 .nav-link {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 0 12px; border: 0; border-bottom: 2px solid transparent;
@@ -855,11 +855,7 @@ html.light .wallet-modal-backdrop { background: rgba(24, 24, 27, 0.34); }
 @media (max-width: 1100px) {
   .network-chip { display: none; }
   .topbar-inner { gap: 10px; padding: 0 18px; }
-  .top-nav {
-    position: static; transform: none; margin-left: 6px; margin-right: auto;
-    min-width: 0; overflow-x: auto; scrollbar-width: none;
-  }
-  .top-nav::-webkit-scrollbar { display: none; }
+  .top-nav { margin: 0 auto; }
   .nav-link { padding: 0 9px; }
   .wallet-box { gap: 5px; }
   .wallet-box .btn-ghost.btn-disconnect span { display: none; }
