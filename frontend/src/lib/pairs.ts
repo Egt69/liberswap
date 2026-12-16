@@ -1,4 +1,4 @@
-import { ADDR } from './addresses'
+import { ADDR, STABLE } from './addresses'
 
 // Tokens used as the quote side by the launch feature. Addresses are compared
 // lowercased because the indexer stores them lowercased.
@@ -34,6 +34,8 @@ export function displaySymbol(
   address: string | undefined | null,
   symbol: string | undefined | null,
 ): string {
-  if (address && address.toLowerCase() === ADDR.weth.toLowerCase()) return 'QMS'
+  const a = address?.toLowerCase()
+  if (a && ADDR.weth && a === ADDR.weth.toLowerCase()) return 'QMS'
+  if (a && STABLE.lusd && a === STABLE.lusd.toLowerCase()) return 'qUSD'
   return symbol ?? '?'
 }

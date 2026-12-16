@@ -11,6 +11,8 @@ import { useIndexer } from '../lib/useIndexer'
 import { explorerAddress } from '../lib/chain'
 import TxStatus from '../components/TxStatus'
 import TokenSelect from '../components/TokenSelect'
+import { SHOW_QWAP_UI } from '../lib/ui'
+import { displaySymbol } from '../lib/pairs'
 
 const MAX_UINT = (1n << 256n) - 1n
 const EXCLUDED = new Set([...LEGACY_STABLES, '0xb5d815a19847c039584e11f9e8f81fdb56abc260'])
@@ -24,7 +26,7 @@ type TokenOpt = {
 }
 
 const BUILTINS: { symbol: string; address: Address; decimals: number; native?: boolean }[] = [
-  ...(STABLE.lusd ? [{ symbol: 'lUSD', address: STABLE.lusd, decimals: 18 }] : []),
+  ...(STABLE.lusd ? [{ symbol: 'qUSD', address: STABLE.lusd, decimals: 18 }] : []),
   { symbol: 'kUSDC', address: ADDR.kusdc, decimals: 18 },
   { symbol: 'kUSDT', address: ADDR.kusdt, decimals: 18 },
   { symbol: 'QMS', address: ADDR.weth, decimals: 18, native: true },
@@ -135,7 +137,7 @@ export default function LiquidityPage() {
       const isQms = a === ADDR.weth.toLowerCase()
       return {
         address: a,
-        symbol: isQms ? 'QMS' : qwapTok?.symbol || onChainSym || idxTok?.symbol || builtin?.symbol || shortAddr(a),
+        symbol: displaySymbol(a, qwapTok?.symbol || onChainSym || idxTok?.symbol || builtin?.symbol || shortAddr(a)),
         decimals:
           qwapTok?.decimals ??
           (onChainDec !== undefined && !Number.isNaN(onChainDec)
@@ -150,11 +152,24 @@ export default function LiquidityPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allAddrs.join(','), metaResults.length, indexerTokensQ.dataUpdatedAt, launchedAddrs.join(',')])
 
+  const uiTokenOptions = useMemo(
+    () =>
+      SHOW_QWAP_UI
+        ? tokenOptions
+        : tokenOptions.filter(
+            (o) =>
+              o.source !== 'qwap' ||
+              o.address === addrA.toLowerCase() ||
+              o.address === addrB.toLowerCase(),
+          ),
+    [tokenOptions, addrA, addrB],
+  )
+
   function optOf(addr: string): TokenOpt {
     return (
       tokenOptions.find((o) => o.address === addr) ?? {
         address: addr,
-        symbol: addr === ADDR.weth.toLowerCase() ? 'QMS' : shortAddr(addr),
+        symbol: displaySymbol(addr, shortAddr(addr)),
         decimals: 18,
         source: 'manual',
         native: addr === ADDR.weth.toLowerCase(),
@@ -500,7 +515,7 @@ export default function LiquidityPage() {
               Max
             </button>
           )}
-          <TokenSelect options={tokenOptions} value={addrA} onChange={handleSelectA} label="Token A" />
+          <TokenSelect options={uiTokenOptions} value={addrA} onChange={handleSelectA} label="Token A" />
         </div>
         <div className="muted small">
           Balance: {fmtUnitsShort(balA, tokenA.decimals)} {tokenA.symbol}
@@ -528,7 +543,7 @@ export default function LiquidityPage() {
               Max
             </button>
           )}
-          <TokenSelect options={tokenOptions} value={addrB} onChange={handleSelectB} label="Token B" />
+          <TokenSelect options={uiTokenOptions} value={addrB} onChange={handleSelectB} label="Token B" />
         </div>
         <div className="muted small">
           Balance: {fmtUnitsShort(balB, tokenB.decimals)} {tokenB.symbol}
@@ -566,7 +581,7 @@ export default function LiquidityPage() {
         </div>
         <div className="kv">
           <span>Venue</span>
-          <b>{pairDex === 'qwap' ? 'QWAP' : pairDex === 'liber' ? 'LiberSwap' : pairLookupDone ? 'LiberSwap (new pool)' : '-'}</b>
+          <b>{SHOW_QWAP_UI && pairDex === 'qwap' ? 'QWAP' : pairDex === 'liber' ? 'LiberSwap' : pairLookupDone ? 'LiberSwap (new pool)' : '-'}</b>
         </div>
         <div className="kv">
           <span>Reserves</span>

@@ -655,7 +655,7 @@ html.light .wallet-modal-backdrop { background: rgba(24, 24, 27, 0.34); }
 .qwap-pool-reserves { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 .qwap-pool-actions { display: flex; gap: 2px; flex: 0 0 auto; }
 
-/* Stablecoin (lUSD) */
+/* Stablecoin (qUSD) */
 .stable-page { width: 100%; max-width: 1120px; margin: 0 auto; }
 .stable-hero { background: var(--panel); }
 .stable-hero-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }

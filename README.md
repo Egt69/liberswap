@@ -6,11 +6,11 @@ LiberSwap is a working DeFi application on QMS Testnet:
 
 - **DEX** — a Solidity 0.8.30 port of Uniswap V2 with a factory, router, native
   QMS support through WETH9, and seeded kUSDC/kUSDT and QMS pools. The interface
-  also imports the existing QWAP pools and routes them through QWAP's router and
-  WQMS wrapper.
-- **lUSD** — a testnet collateralized debt position (CDP) stablecoin minted by a
+  uses LiberSwap pools and routers only.
+- **qUSD** — a testnet collateralized debt position (CDP) stablecoin minted by a
   Vault against WETH and native QMS collateral, with two administrator-managed
-  testnet price feeds and a seeded lUSD/WETH pool.
+  testnet price feeds and a seeded qUSD/WETH pool. The deployed token keeps its
+  original on-chain symbol; the interface displays it as qUSD.
 - **Market data** — direct browser reads from QMS RPC and the public QMSScan API
   for pairs, candles, trades, volume, and holders. An optional Rust indexer can
   serve the same data from a SQLite cache.
@@ -18,7 +18,8 @@ LiberSwap is a working DeFi application on QMS Testnet:
   Docs, and Disclaimer pages in a responsive React application.
 
 For the program submission summary, see [`SUBMISSION.md`](SUBMISSION.md). For the
-demo script and limitations, see [`DEMO_NOTES.md`](DEMO_NOTES.md).
+demo script and limitations, see [`DEMO_NOTES.md`](DEMO_NOTES.md). Mainnet
+readiness items are tracked in [`MAINNET_CHECKLIST.md`](MAINNET_CHECKLIST.md).
 
 ## Active deployment
 

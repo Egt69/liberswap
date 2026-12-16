@@ -24,7 +24,7 @@ export default function DisclaimerPage() {
       <section className="card">
         <h3 style={{ marginTop: 0 }}>2. No real value</h3>
         <p>
-          All tokens shown or distributed through LiberSwap — including kUSDC, kUSDT, lUSD, launched tokens, and LP
+          All tokens shown or distributed through LiberSwap — including kUSDC, kUSDT, qUSD, launched tokens, and LP
           tokens — are testnet tokens with no monetary value, no redemption rights, and no claim on any person or entity.
           They cannot be exchanged for real money, goods, or services, and any &quot;price&quot; displayed in the
           app is a testnet quotation for evaluation and interface purposes only.
@@ -62,21 +62,19 @@ export default function DisclaimerPage() {
           on-chain information only; a listed token is not endorsed, verified, or guaranteed by LiberSwap in any way.
         </p>
         <p>
-          Some swaps and liquidity actions route through the external QWAP factory and router on QMS Testnet.
-          Those contracts are deployed and controlled by a third party, not by LiberSwap. LiberSwap does not audit,
-          operate, or guarantee them, and their availability, fees, or behaviour may change without notice. When you
-          trade or deposit in a QWAP pool, you accept the risks of that external protocol in addition to the risks
-          described here.
+          Swaps and liquidity actions use the LiberSwap factory and router on QMS Testnet. These contracts are
+          experimental, testnet-only, and may change or be paused without notice. Review each pool and token before
+          depositing.
         </p>
       </section>
 
       <section className="card">
-        <h3 style={{ marginTop: 0 }}>6. lUSD stablecoin, Vault, and oracle risks</h3>
+        <h3 style={{ marginTop: 0 }}>6. qUSD stablecoin, Vault, and oracle risks</h3>
         <p>
-          lUSD is an experimental testnet CDP stablecoin. Minting lUSD creates a debt that must be repaid; your
+          qUSD is an experimental testnet CDP stablecoin. Minting qUSD creates a debt that must be repaid; your
           WETH or QMS collateral can be liquidated if the collateral ratio falls below the liquidation threshold.
           Liquidation is performed by third parties, returns collateral to the liquidator with a bonus, and can
-          result in the loss of some or all of your testnet collateral. lUSD has no real value, no issuer guarantee,
+          result in the loss of some or all of your testnet collateral. qUSD has no real value, no issuer guarantee,
           and no redemption right, and its market price is whatever the testnet pool quotes.
         </p>
         <p>

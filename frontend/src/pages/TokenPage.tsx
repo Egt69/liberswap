@@ -527,7 +527,7 @@ export default function TokenPage() {
               </div>
               <div className="row" style={{ marginTop: 6 }}>
                 {isNew && <span className="badge badge-info">New</span>}
-                {isLowLiq && <span className="badge badge-danger">Low liquidity</span>}
+                {isLowLiq && <span className="badge" title="Low liquidity">Low liquidity</span>}
               </div>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import { ADDR, STABLE } from '../lib/addresses'
 import { CHAIN_ID, EXPLORER_URL, RPC_URL, WS_URL, explorerAddress } from '../lib/chain'
 import { QWAP_FACTORY, QWAP_POOLS, QWAP_ROUTER, QWAP_WETH } from '../lib/qwap'
+import { SHOW_QWAP_UI } from '../lib/ui'
 
 const LIBERSWAP_CONTRACTS: { label: string; address?: string }[] = [
   { label: 'kUSDC token', address: ADDR.kusdc },
@@ -13,11 +14,11 @@ const LIBERSWAP_CONTRACTS: { label: string; address?: string }[] = [
   { label: 'Pair QMS/kUSDT', address: ADDR.pairWethKusdt },
   ...(STABLE.lusd
     ? [
-        { label: 'lUSD stablecoin', address: STABLE.lusd },
-        { label: 'lUSD Vault (CDP)', address: STABLE.vault },
+        { label: 'qUSD stablecoin', address: STABLE.lusd },
+        { label: 'qUSD Vault (CDP)', address: STABLE.vault },
         { label: 'WETH testnet price feed', address: STABLE.tcolOracle },
         { label: 'QMS testnet price feed', address: STABLE.nativeOracle },
-        { label: 'Pair lUSD/WETH', address: STABLE.pairLusdWeth },
+        { label: 'Pair qUSD/WETH', address: STABLE.pairLusdWeth },
       ]
     : []),
   { label: 'Token launch factory', address: ADDR.launchFactory },
@@ -100,7 +101,7 @@ const SECTIONS = [
   { id: 'evm', label: 'EVM compatibility' },
   { id: 'fees', label: 'Fees and finality' },
   { id: 'swap', label: 'Swap and liquidity' },
-  { id: 'stablecoin', label: 'lUSD stablecoin' },
+  { id: 'stablecoin', label: 'qUSD stablecoin' },
   { id: 'launch', label: 'Token launch' },
   { id: 'faucet', label: 'Faucet' },
   { id: 'contracts', label: 'Contracts' },
@@ -126,7 +127,7 @@ export default function DocsPage() {
         <section className="card doc-intro">
           <h2>LiberSwap on QMS Testnet</h2>
           <p>
-            LiberSwap is a non-custodial testnet DEX for swaps, liquidity, and token launches, plus an lUSD
+            LiberSwap is a non-custodial testnet DEX for swaps, liquidity, and token launches, plus a qUSD
             collateralized debt position (CDP) stablecoin. It follows the public QMS network configuration and the
             EVM behaviour documented by QMS Network. Everything here is
             experimental: tokens have no real value and you should never use real funds.
@@ -235,24 +236,18 @@ export default function DocsPage() {
         <section id="swap" className="card doc-section">
           <h2>Swap and liquidity</h2>
           <p>
-            Swap any pair that has a direct pool on QMS. LiberSwap checks its own factory first and then the external
-            QWAP factory. Pairs that live on QWAP are quoted and swapped through the QWAP router, and approvals are
-            sent to that router automatically. There is no multi-hop routing: the two selected tokens must share a
-            direct pool.
+            Swap any pair that has a direct LiberSwap pool on QMS. Quotes, approvals, and routing all use the LiberSwap
+            factory and router. There is no multi-hop routing: the two selected tokens must share a direct pool.
           </p>
           <p>
-            Native QMS is supported. On LiberSwap pairs it is wrapped as WETH9; on QWAP pairs it is wrapped as WQMS.
-            Both wrappers are handled for you and QMS is always displayed as QMS. The two base test tokens are kUSDC
-            and kUSDT, each with a fixed supply of 2 billion (18 decimals), and both have token logos in the interface.
-            The lUSD stablecoin also has a built-in logo and a direct lUSD/WETH pool, so it can be swapped and used
-            for liquidity like any other listed token.
+            Native QMS is supported and is wrapped as WETH9 automatically. It is always displayed as QMS. The two base
+            test tokens are kUSDC and kUSDT, each with a fixed supply of 2 billion (18 decimals), and both have logos.
+            The qUSD stablecoin also has a built-in logo and a direct qUSD/WETH pool, so it can be swapped and used for
+            liquidity like any other listed token.
           </p>
           <p>
-            Tokens from the QWAP Explore Pools page are built in: USDC, USDT, WBTC, WETH, and WQMS. They appear in the
-            Swap token list with a QWAP label, show their logos, and have an Add Liquidity path. The QWAP Pools panel on
-            the Swap and Market pages lists each external pool with live reserves and shortcuts to trade or deposit.
-            QWAP pools are not indexed by LiberSwap; their reserves, quotes, and recent activity are read directly from
-            the QWAP contracts on-chain.
+            Launched tokens from the LiberSwap launchpad and custom tokens found by name or contract address can be
+            selected too. Every listed token has a logo and an Add Liquidity path when a direct pool exists.
           </p>
           <p>
             The app validates balances before enabling a swap or a deposit. If an amount is larger than your spendable
@@ -271,34 +266,36 @@ export default function DocsPage() {
         </section>
 
         <section id="stablecoin" className="card doc-section">
-          <h2>lUSD stablecoin and Vault</h2>
+          <h2>qUSD stablecoin and Vault</h2>
           <p>
-            lUSD is a testnet collateralized debt position (CDP) stablecoin. You lock WETH or native QMS in the Vault
-            and mint lUSD against it. The same lUSD can be repaid later to reduce your debt and unlock collateral.
-            There is no interest, no governance token, and no real-world backing: lUSD is only a testnet asset.
+            qUSD is a testnet collateralized debt position (CDP) stablecoin. You lock WETH or native QMS in the Vault
+            and mint qUSD against it. The same qUSD can be repaid later to reduce your debt and unlock collateral.
+            There is no interest, no governance token, and no real-world backing: qUSD is only a testnet asset.
+            qUSD is the interface name; the deployed token keeps its original on-chain symbol, so explorers and
+            wallets still show the old name.
           </p>
           <ul className="doc-list">
-            <li><b>Minimum collateral ratio:</b> 150%. At $1,000 of collateral you can mint at most about 666.66 lUSD.</li>
-            <li><b>Liquidation threshold:</b> 130%. Below this ratio anyone can repay the vault&apos;s lUSD debt and receive collateral plus a 5% liquidation bonus.</li>
+            <li><b>Minimum collateral ratio:</b> 150%. At $1,000 of collateral you can mint at most about 666.66 qUSD.</li>
+            <li><b>Liquidation threshold:</b> 130%. Below this ratio anyone can repay the vault&apos;s qUSD debt and receive collateral plus a 5% liquidation bonus.</li>
             <li><b>Partial liquidation:</b> the repaid amount must be at least 1% of the outstanding debt. The Vault seizes WETH first, then native QMS.</li>
-            <li><b>Approvals:</b> Vault actions use exact-amount approvals for WETH and lUSD repayments. Swap approvals use an unlimited allowance instead.</li>
+            <li><b>Approvals:</b> Vault actions use exact-amount approvals for WETH and qUSD repayments. Swap approvals use an unlimited allowance instead.</li>
             <li><b>Oracle age:</b> the Vault rejects a price older than 30 days. The administrator can update both testnet price feeds from the Stablecoin page.</li>
           </ul>
           <p>
             The deployment uses two <code>MockOracle</code> contracts, one for WETH and one for native QMS. Both start
-            at $1,000 so the example vault and the seeded lUSD/WETH pool are consistent with the existing QMS/kUSDC pool.
+            at $1,000 so the example vault and the seeded qUSD/WETH pool are consistent with the existing QMS/kUSDC pool.
             These are administrator-managed testnet feeds, not market prices. Lowering a feed can make existing vaults
             liquidatable, which is useful for testing the liquidation flow. A $1,000 WETH price with a 150% minimum
-            ratio means the liquidation price of a 600 lUSD debt against 1 WETH is $780.
+            ratio means the liquidation price of a 600 qUSD debt against 1 WETH is $780.
           </p>
           <p>
-            The deployer seeded one example vault with 1 WETH collateral and 600 lUSD debt, and created a
-            lUSD/WETH pool with 500 lUSD and 0.5 WETH. The remaining 100 lUSD is in the deployer wallet. Anyone can
-            deposit their own collateral, mint lUSD, swap it on the Swap page, or provide lUSD/WETH liquidity.
+            The deployer seeded one example vault with 1 WETH collateral and 600 qUSD debt, and created a
+            qUSD/WETH pool with 500 qUSD and 0.5 WETH. The remaining 100 qUSD is in the deployer wallet. Anyone can
+            deposit their own collateral, mint qUSD, swap it on the Swap page, or provide qUSD/WETH liquidity.
           </p>
           <p className="muted small">
-            lUSD is not a production stablecoin. The Vault, token, and oracles are experimental and unaudited, the
-            price feeds are centralized, and lUSD has no real value. Do not rely on this deployment for anything
+            qUSD is not a production stablecoin. The Vault, token, and oracles are experimental and unaudited, the
+            price feeds are centralized, and qUSD has no real value. Do not rely on this deployment for anything
             involving real funds.
           </p>
         </section>
@@ -357,31 +354,35 @@ export default function DocsPage() {
             </table>
           </div>
 
-          <h3>External QWAP contracts</h3>
-          <p className="muted small">
-            These contracts are deployed by the QWAP team, not by LiberSwap. LiberSwap only reads them when a pair is
-            not available on its own factory, and never modifies them.
-          </p>
-          <div className="doc-table-wrap">
-            <table className="doc-table">
-              <thead>
-                <tr>
-                  <th>Contract</th>
-                  <th>Address</th>
-                </tr>
-              </thead>
-              <tbody>
-                {QWAP_CONTRACTS.map((c) => (
-                  <tr key={c.label}>
-                    <td>{c.label}</td>
-                    <td className="numbers">
-                      <a href={explorerAddress(c.address)} target="_blank" rel="noreferrer">{c.address}</a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {SHOW_QWAP_UI && (
+            <>
+              <h3>External QWAP contracts</h3>
+              <p className="muted small">
+                These contracts are deployed by the QWAP team, not by LiberSwap. LiberSwap only reads them when a pair
+                is not available on its own factory, and never modifies them.
+              </p>
+              <div className="doc-table-wrap">
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Contract</th>
+                      <th>Address</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {QWAP_CONTRACTS.map((c) => (
+                      <tr key={c.label}>
+                        <td>{c.label}</td>
+                        <td className="numbers">
+                          <a href={explorerAddress(c.address)} target="_blank" rel="noreferrer">{c.address}</a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
 
           <h3>Predeployed by QMS</h3>
           <div className="doc-table-wrap">

@@ -18,10 +18,57 @@ export function fmtUnitsShort(value: bigint | undefined, decimals: number, maxFr
   return trimmed ? `${whole}.${trimmed}` : whole
 }
 
+function groupWhole(value: string): string {
+  return value.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+/**
+ * USD with 8 decimals, rounded for display. Amounts stay bigint until this
+ * final formatting step; tiny non-zero prices are shown as a threshold so a
+ * real price never collapses into "$0".
+ */
 export function fmtUsd8(value: bigint | undefined): string {
   if (value === undefined) return '-'
-  if (value > BigInt('1000000000000000000000000')) return '∞'
-  return `$${formatUnits(value, 8)}`
+  if (value < 0n) return '—'
+  if (value < 1_000n) return '<$0.00001'
+
+  const whole = value / 100_000_000n
+  const frac = value % 100_000_000n
+
+  if (whole === 0n) {
+    const digits = frac.toString().padStart(8, '0').slice(0, 6).replace(/0+$/, '')
+    return `$${digits ? `0.${digits}` : '0.00'}`
+  }
+  const cents = (frac / 1_000_000n).toString().padStart(2, '0')
+  if (whole < 1_000_000n) return `$${groupWhole(whole.toString())}.${cents}`
+
+  const number = Number(value) / 1e8
+  return `$${new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+    maximumFractionDigits: 2,
+  }).format(number)}`
+}
+
+/**
+ * Compact USD for volume, liquidity and FDV. Input is an 18-decimal bigint
+ * string; zero and sub-cent values get explicit labels instead of "$0".
+ */
+export function fmtUsdCompact18(value: string | undefined | null): string {
+  if (!value) return '—'
+  try {
+    const raw = BigInt(value)
+    if (raw <= 0n) return '$0.00'
+    if (raw < 10_000_000_000_000_000n) return '<$0.01'
+    const whole = raw / 1_000_000_000_000_000_000n
+    const cents = ((raw / 10_000_000_000_000_000n) % 100n).toString().padStart(2, '0')
+    if (whole < 1_000_000n) return `$${groupWhole(whole.toString())}.${cents}`
+    return `$${new Intl.NumberFormat('en-US', {
+      notation: 'compact',
+      maximumFractionDigits: 2,
+    }).format(Number(raw) / 1e18)}`
+  } catch {
+    return '—'
+  }
 }
 
 export function fmtRatioBps(value: bigint | undefined): string {

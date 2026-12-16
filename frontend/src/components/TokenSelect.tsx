@@ -5,7 +5,10 @@ import TokenAvatar from './TokenAvatar'
 export interface TokenOptionLite {
   address: string
   symbol: string
+  name?: string
   source?: string
+  /** When false, the token only appears after the user types a search. */
+  defaultVisible?: boolean
 }
 
 export default function TokenSelect({
@@ -28,17 +31,23 @@ export default function TokenSelect({
   const panelId = useId()
 
   const selected = options.find((o) => o.address.toLowerCase() === value.toLowerCase())
+  const selectedAddress = value.toLowerCase()
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return options
+    if (!q) {
+      return options.filter(
+        (o) => o.defaultVisible !== false || o.address.toLowerCase() === selectedAddress,
+      )
+    }
     return options.filter(
       (o) =>
         o.symbol.toLowerCase().includes(q) ||
+        (o.name ?? '').toLowerCase().includes(q) ||
         o.address.toLowerCase().includes(q) ||
         o.source?.toLowerCase().includes(q),
     )
-  }, [options, query])
+  }, [options, query, selectedAddress])
 
   const safeActive = filtered.length === 0 ? 0 : Math.min(active, filtered.length - 1)
 
@@ -154,6 +163,11 @@ export default function TokenSelect({
             />
           </div>
           <div ref={listRef} id={panelId} role="listbox" aria-label={`${label} options`}>
+            {!query.trim() && (
+              <div className="muted small" style={{ padding: '2px 10px 7px' }}>
+                Main tokens. Search a name or contract address for any other token.
+              </div>
+            )}
             {filtered.length === 0 && (
               <div className="muted small" style={{ padding: '8px 10px' }}>No tokens found.</div>
             )}

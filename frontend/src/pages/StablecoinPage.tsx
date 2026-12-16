@@ -198,7 +198,7 @@ export default function StablecoinPage() {
       : mintAmt === null
         ? 'Enter a valid amount.'
         : mintAmt > mintMax
-          ? `At most ${fmtUnitsShort(mintMax, 18)} lUSD can be minted with this collateral.`
+          ? `At most ${fmtUnitsShort(mintMax, 18)} qUSD can be minted with this collateral.`
           : null
 
   const repayAmt = parseAmt(repayStr)
@@ -209,7 +209,7 @@ export default function StablecoinPage() {
       : repayAmt === null
         ? 'Enter a valid amount.'
         : repayAmt > lusdBal
-          ? 'Not enough lUSD in your wallet.'
+          ? 'Not enough qUSD in your wallet.'
           : repayAmt > debt
             ? 'Amount is larger than your debt.'
             : null
@@ -234,7 +234,7 @@ export default function StablecoinPage() {
       : liqAmt === null
         ? 'Enter a valid amount.'
         : liqAmt > lusdBal
-          ? 'Not enough lUSD in your wallet.'
+          ? 'Not enough qUSD in your wallet.'
           : liqAmt > targetDebt
             ? 'Amount is larger than the target debt.'
             : null
@@ -306,7 +306,7 @@ export default function StablecoinPage() {
         refresh()
         setMintStr('')
       },
-      'lUSD minted.',
+      'qUSD minted.',
     )
   }
 
@@ -316,7 +316,7 @@ export default function StablecoinPage() {
       await debtTx.run(
         { address: lusd, abi: erc20Abi, functionName: 'approve', args: [vault, repayAmt] },
         refresh,
-        'lUSD approved.',
+        'qUSD approved.',
       )
       return
     }
@@ -359,7 +359,7 @@ export default function StablecoinPage() {
       await liqTx.run(
         { address: lusd, abi: erc20Abi, functionName: 'approve', args: [vault, liqAmt] },
         refreshTarget,
-        'lUSD approved.',
+        'qUSD approved.',
       )
       return
     }
@@ -392,9 +392,9 @@ export default function StablecoinPage() {
     return (
       <div className="stack">
         <section className="card">
-          <h2 style={{ marginTop: 0 }}>lUSD stablecoin</h2>
+          <h2 style={{ marginTop: 0 }}>qUSD stablecoin</h2>
           <div className="alert alert-warn">
-            This deployment does not include an lUSD Vault. Redeploy the stablecoin contracts and update
+            This deployment does not include a qUSD Vault. Redeploy the stablecoin contracts and update
             <span className="numbers"> deployments/qms-testnet.json</span>.
           </div>
         </section>
@@ -409,35 +409,35 @@ export default function StablecoinPage() {
     <div className="stack stable-page">
       <section className="card stable-hero">
         <div className="stable-hero-head">
-          <TokenAvatar address={lusd} symbol="lUSD" size={52} />
+          <TokenAvatar address={lusd} symbol="qUSD" size={52} />
           <div className="grow" style={{ minWidth: 0 }}>
             <h2 className="page-title" style={{ margin: 0 }}>
-              lUSD
+              qUSD
               <span className={`badge ${paused ? 'badge-warn' : 'badge-ok'}`} style={{ marginLeft: 8 }}>
                 {paused ? 'Paused' : 'Live on testnet'}
               </span>
             </h2>
             <p className="muted small" style={{ margin: '4px 0 0' }}>
-              Mint lUSD against WETH or native QMS. Repay lUSD to unlock your collateral.
+              Mint qUSD against WETH or native QMS. Repay qUSD to unlock your collateral.
             </p>
           </div>
         </div>
 
         <p>
-          lUSD is a testnet collateralized debt position (CDP) stablecoin. Collateral prices come from
-          administrator-managed testnet feeds, not market data. This is experimental, unaudited software and lUSD
+          qUSD is a testnet collateralized debt position (CDP) stablecoin. Collateral prices come from
+          administrator-managed testnet feeds, not market data. This is experimental, unaudited software and qUSD
           has no real value.
         </p>
 
         <div className="stable-stats">
           <div>
-            <span>lUSD total supply</span>
-            <b>{fmtUnitsShort(lusdSupply, 18)} lUSD</b>
+            <span>qUSD total supply</span>
+            <b>{fmtUnitsShort(lusdSupply, 18)} qUSD</b>
           </div>
           <div>
-            <span>lUSD/WETH pool</span>
+            <span>qUSD/WETH pool</span>
             <b>
-              {fmtUnitsShort(lusdReserve, 18)} lUSD / {fmtUnitsShort(wethReserve, 18)} WETH
+              {fmtUnitsShort(lusdReserve, 18)} qUSD / {fmtUnitsShort(wethReserve, 18)} WETH
             </b>
           </div>
           <div>
@@ -450,10 +450,10 @@ export default function StablecoinPage() {
 
         <div className="row" style={{ marginBottom: 4 }}>
           <Link className="btn btn-primary" to={`/dex?from=${ADDR.weth}&to=${lusd}`}>
-            Get lUSD on Swap
+            Get qUSD on Swap
           </Link>
           <Link className="btn btn-secondary" to={`/liquidity?tokenA=${lusd}&tokenB=${STABLE.tcol ?? ''}`}>
-            Add lUSD/WETH liquidity
+            Add qUSD/WETH liquidity
           </Link>
           <a className="btn btn-ghost" href={explorerAddress(vault)} target="_blank" rel="noreferrer">
             Vault on QMSScan <ExternalLink size={13} />
@@ -461,7 +461,7 @@ export default function StablecoinPage() {
         </div>
 
         <div className="stable-addresses">
-          <span className="numbers">lUSD {lusd}</span>
+          <span className="numbers">qUSD {lusd}</span>
           <span className="numbers">Vault {vault}</span>
           <span className="numbers">Collateral WETH {tcol ?? '-'}</span>
         </div>
@@ -492,11 +492,11 @@ export default function StablecoinPage() {
               <div className="kv"><span>Collateral value</span><b>{fmtUsd18(collateralValue)}</b></div>
               <div className="kv"><span>WETH collateral</span><b>{fmtUnitsShort(tcolAmount, 18)} WETH</b></div>
               <div className="kv"><span>QMS collateral</span><b>{fmtUnitsShort(nativeAmount, 18)} QMS</b></div>
-              <div className="kv"><span>lUSD debt</span><b>{fmtUnitsShort(debt, 18)} lUSD</b></div>
-              <div className="kv"><span>Max additional lUSD</span><b>{fmtUnitsShort(maxAdditionalDebt, 18)} lUSD</b></div>
+              <div className="kv"><span>qUSD debt</span><b>{fmtUnitsShort(debt, 18)} qUSD</b></div>
+              <div className="kv"><span>Max additional qUSD</span><b>{fmtUnitsShort(maxAdditionalDebt, 18)} qUSD</b></div>
               <div className="kv"><span>Liquidation price (WETH)</span><b>{liqPriceTcol && liqPriceTcol > 0n ? fmtUsd8(liqPriceTcol) : '—'}</b></div>
               <div className="kv"><span>Liquidation price (QMS)</span><b>{liqPriceNative && liqPriceNative > 0n ? fmtUsd8(liqPriceNative) : '—'}</b></div>
-              <div className="kv"><span>Wallet lUSD</span><b>{fmtUnitsShort(lusdBal, 18)} lUSD</b></div>
+              <div className="kv"><span>Wallet qUSD</span><b>{fmtUnitsShort(lusdBal, 18)} qUSD</b></div>
               <div className="kv"><span>Wallet WETH</span><b>{fmtUnitsShort(wethBal, 18)} WETH</b></div>
               <div className="kv"><span>Wallet QMS</span><b>{fmtUnitsShort(qmsBal, 18)} QMS</b></div>
             </>
@@ -588,7 +588,7 @@ export default function StablecoinPage() {
 
               {action === 'borrow' && (
                 <>
-                  <label className="field-label" htmlFor="mint-amount">Mint lUSD</label>
+                  <label className="field-label" htmlFor="mint-amount">Mint qUSD</label>
                   <div className="row">
                     <input
                       id="mint-amount"
@@ -600,10 +600,10 @@ export default function StablecoinPage() {
                     />
                     <button className="btn btn-ghost" onClick={() => setMintStr(maxString(mintMax))}>Max</button>
                   </div>
-                  <div className="muted small">Available to mint: {fmtUnitsShort(mintMax, 18)} lUSD</div>
+                  <div className="muted small">Available to mint: {fmtUnitsShort(mintMax, 18)} qUSD</div>
                   {mintError && <div className="alert alert-error">{mintError}</div>}
                   <button className="btn btn-primary full" disabled={!mintAmt || !!mintError || paused} onClick={handleMint}>
-                    Mint lUSD
+                    Mint qUSD
                   </button>
                   <p className="muted small">Minting increases your debt. Keep the ratio above {fmtRatioBps(minRatio)}.</p>
                 </>
@@ -611,7 +611,7 @@ export default function StablecoinPage() {
 
               {action === 'repay' && (
                 <>
-                  <label className="field-label" htmlFor="repay-amount">Repay lUSD</label>
+                  <label className="field-label" htmlFor="repay-amount">Repay qUSD</label>
                   <div className="row">
                     <input
                       id="repay-amount"
@@ -624,13 +624,13 @@ export default function StablecoinPage() {
                     <button className="btn btn-ghost" onClick={() => setRepayStr(maxString(repayMax))}>Max</button>
                   </div>
                   <div className="muted small">
-                    Debt: {fmtUnitsShort(debt, 18)} lUSD · Wallet: {fmtUnitsShort(lusdBal, 18)} lUSD
+                    Debt: {fmtUnitsShort(debt, 18)} qUSD · Wallet: {fmtUnitsShort(lusdBal, 18)} qUSD
                   </div>
                   {repayError && <div className="alert alert-error">{repayError}</div>}
                   <button className="btn btn-primary full" disabled={!repayAmt || !!repayError} onClick={handleRepay}>
-                    {needsLusdApproval ? 'Approve lUSD' : 'Repay lUSD'}
+                    {needsLusdApproval ? 'Approve qUSD' : 'Repay qUSD'}
                   </button>
-                  <p className="muted small">Repaying burns lUSD and reduces your debt. Full repayment unlocks all collateral.</p>
+                  <p className="muted small">Repaying burns qUSD and reduces your debt. Full repayment unlocks all collateral.</p>
                 </>
               )}
 
@@ -678,7 +678,7 @@ export default function StablecoinPage() {
               <TxStatus state={activeTx.state} />
 
               <div className="stable-links">
-                <a href={explorerAddress(lusd)} target="_blank" rel="noreferrer">lUSD token <ExternalLink size={12} /></a>
+                <a href={explorerAddress(lusd)} target="_blank" rel="noreferrer">qUSD token <ExternalLink size={12} /></a>
                 <a href={explorerAddress(vault)} target="_blank" rel="noreferrer">Vault <ExternalLink size={12} /></a>
                 <a href={explorerAddress(tcol ?? '')} target="_blank" rel="noreferrer">WETH <ExternalLink size={12} /></a>
               </div>
@@ -690,7 +690,7 @@ export default function StablecoinPage() {
       <section className="card">
         <h2>Liquidate an unhealthy vault</h2>
         <p className="muted small">
-          If a vault falls below {fmtRatioBps(threshold)}, anyone can repay its lUSD debt and receive collateral at a
+          If a vault falls below {fmtRatioBps(threshold)}, anyone can repay its qUSD debt and receive collateral at a
           {bonus !== undefined ? ` ${fmtRatioBps(bonus)}` : ' 5.00%'} bonus. Partial liquidations must repay at least 1%
           of the debt.
         </p>
@@ -708,7 +708,7 @@ export default function StablecoinPage() {
             {targetIsAddress && !targetValid && <div className="alert alert-error">You cannot liquidate your own vault.</div>}
             {targetValid && (
               <>
-                <div className="kv"><span>Target debt</span><b>{fmtUnitsShort(targetDebt, 18)} lUSD</b></div>
+                <div className="kv"><span>Target debt</span><b>{fmtUnitsShort(targetDebt, 18)} qUSD</b></div>
                 <div className="kv"><span>Target ratio</span><b>{fmtRatioBps(targetRatio)}</b></div>
                 <div className="kv">
                   <span>Status</span>
@@ -726,7 +726,7 @@ export default function StablecoinPage() {
             )}
           </div>
           <div>
-            <label className="field-label" htmlFor="liq-amount">lUSD to repay</label>
+            <label className="field-label" htmlFor="liq-amount">qUSD to repay</label>
             <div className="row">
               <input
                 id="liq-amount"
@@ -738,14 +738,14 @@ export default function StablecoinPage() {
               />
               <button className="btn btn-ghost" onClick={() => setLiqAmountStr(maxString(liqMax))}>Max</button>
             </div>
-            <div className="muted small">Wallet: {fmtUnitsShort(lusdBal, 18)} lUSD · Max: {fmtUnitsShort(liqMax, 18)} lUSD</div>
+            <div className="muted small">Wallet: {fmtUnitsShort(lusdBal, 18)} qUSD · Max: {fmtUnitsShort(liqMax, 18)} qUSD</div>
             {liqError && <div className="alert alert-error">{liqError}</div>}
             <button
               className="btn btn-danger full"
               disabled={!isConnected || !targetValid || !targetLiquidatable || !liqAmt || !!liqError}
               onClick={handleLiquidate}
             >
-              {needsLiqApproval ? 'Approve lUSD to liquidate' : 'Liquidate vault'}
+              {needsLiqApproval ? 'Approve qUSD to liquidate' : 'Liquidate vault'}
             </button>
             {targetValid && !targetLiquidatable && targetDebt > 0n && (
               <p className="muted small">This vault is not liquidatable at the current testnet price feed prices.</p>
@@ -847,9 +847,9 @@ export default function StablecoinPage() {
             claim kUSDC/kUSDT from the LiberSwap faucet and swap them for QMS.
           </li>
           <li><b>Deposit collateral.</b> Deposit QMS directly, or swap QMS to WETH and deposit WETH.</li>
-          <li><b>Mint lUSD.</b> At a 150% minimum ratio, $1,000 of collateral can mint up to about 666 lUSD.</li>
-          <li><b>Use lUSD.</b> Swap lUSD/WETH on the Swap page or provide lUSD/WETH liquidity.</li>
-          <li><b>Repay and withdraw.</b> Repay lUSD to reduce debt, then withdraw your collateral.</li>
+          <li><b>Mint qUSD.</b> At a 150% minimum ratio, $1,000 of collateral can mint up to about 666 qUSD.</li>
+          <li><b>Use qUSD.</b> Swap qUSD/WETH on the Swap page or provide qUSD/WETH liquidity.</li>
+          <li><b>Repay and withdraw.</b> Repay qUSD to reduce debt, then withdraw your collateral.</li>
           <li><b>Test liquidation.</b> The administrator can lower a testnet price feed to make a vault liquidatable, then repay its debt from another wallet.</li>
         </ol>
         <div className="alert alert-info">

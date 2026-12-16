@@ -2,30 +2,33 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeftRight, Check, Copy, Droplets, Eye, Search, Star } from 'lucide-react'
 import { useIndexer } from '../lib/useIndexer'
-import { fmtUsd8, value18 } from '../lib/format'
-import { pairUsesToken1AsBase } from '../lib/pairs'
+import { fmtUsd8, fmtUsdCompact18 as fmtUsdCompact, value18 } from '../lib/format'
+import { displaySymbol, pairUsesToken1AsBase } from '../lib/pairs'
 import { useWatchlist, toggleWatch, addRecent } from '../lib/watchlist'
 import TokenAvatar from '../components/TokenAvatar'
 import QwapPoolsPanel from '../components/QwapPoolsPanel'
-import { ADDR, LEGACY_PAIRS, LEGACY_STABLES, USING_DIRECT_DATA } from '../lib/addresses'
+import { SHOW_QWAP_UI } from '../lib/ui'
+import { LEGACY_PAIRS, LEGACY_STABLES, STABLECOINS, USING_DIRECT_DATA } from '../lib/addresses'
 
 type Tab = 'new' | 'trending' | 'gainers' | 'losers'
 type Tf = '5m' | '1h' | '6h' | '24h'
 type SortKey = 'price' | 'age' | 'txns' | 'volume' | 'makers' | 'change' | 'liquidity' | 'fdv'
 
-function fmtUsdCompact(usd18Str: string | undefined | null): string {
-  if (!usd18Str) return '—'
+// Pairs below this liquidity are kept in "New pairs" only. Amounts stay bigint.
+const LOW_LIQUIDITY_USD18 = 100n * 10n ** 18n
+
+function bigOrZero(value: unknown): bigint {
   try {
-    const n = Number(BigInt(usd18Str)) / 1e18
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      notation: 'compact',
-      maximumFractionDigits: 2,
-    }).format(n)
+    return BigInt(String(value ?? '0'))
   } catch {
-    return '—'
+    return 0n
   }
+}
+
+function isStablePair(row: any): boolean {
+  const a = String(row?.token0?.address ?? row?.token0 ?? '').toLowerCase()
+  const b = String(row?.token1?.address ?? row?.token1 ?? '').toLowerCase()
+  return STABLECOINS.has(a) || STABLECOINS.has(b)
 }
 
 function fmtAge(seconds: number | undefined | null): string {
@@ -37,14 +40,10 @@ function fmtAge(seconds: number | undefined | null): string {
 }
 
 function parseUsdInput(s: string): bigint | null {
-  try {
-    if (!s.trim()) return null
-    const n = Number(s.trim())
-    if (!Number.isFinite(n) || n < 0) return null
-    return BigInt(Math.round(n * 1e6)) * 1000000000000n
-  } catch {
-    return null
-  }
+  const raw = s.trim()
+  if (!raw || !/^\d+(?:\.\d+)?$/.test(raw)) return null
+  const [whole, frac = ''] = raw.split('.')
+  return BigInt(whole) * 10n ** 18n + BigInt((frac + '0'.repeat(18)).slice(0, 18))
 }
 
 function fdv18(
@@ -110,8 +109,8 @@ export default function MarketPage() {
     })
     .map((m: any) => {
       const relabel = (t: any) =>
-        t && typeof t === 'object' && String(t.address ?? '').toLowerCase() === ADDR.weth.toLowerCase()
-          ? { ...t, symbol: 'QMS' }
+        t && typeof t === 'object'
+          ? { ...t, symbol: displaySymbol(t.address, t.symbol) }
           : t
       const token0 = relabel(m.token0)
       const token1 = relabel(m.token1)
@@ -125,6 +124,7 @@ export default function MarketPage() {
         baseOnToken1,
         baseToken,
         quoteToken,
+        isStable: isStablePair(m),
         basePrice8: baseToken?.price_usd8,
         baseFdv18: baseOnToken1
           ? fdv18(baseToken?.total_supply, baseToken?.decimals, baseToken?.price_usd8)
@@ -152,6 +152,11 @@ export default function MarketPage() {
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()
     let out = markets.filter((m) => {
+      // Quiet pairs stay available in "New pairs", not in the default view.
+      if (tab !== 'new') {
+        const txns = Number(m.windows?.[tf]?.txns ?? 0)
+        if (txns === 0 || bigOrZero(m.liquidity_usd18) < LOW_LIQUIDITY_USD18) return false
+      }
       if (q) {
         const hay = [
           m.token0?.name, m.token0?.symbol, m.token0?.address,
@@ -283,7 +288,7 @@ export default function MarketPage() {
               {USING_DIRECT_DATA
                 ? 'Live pool data from QMS RPC and QMSScan.'
                 : 'Live indexer data, refreshed per block.'}{' '}
-              Prices for kUSDC, kUSDT, and lUSD use the $1 testnet assumption.
+              QMS prices come from the Vault oracle. Stablecoins use the $1 testnet assumption.
             </p>
           </div>
           <span className="badge badge-ok">
@@ -318,6 +323,9 @@ export default function MarketPage() {
             ))}
           </div>
         </div>
+        <p className="muted small" style={{ margin: '8px 0 0' }}>
+          Trending, Gainers, and Losers hide pairs with no trades or under $100 liquidity. New pairs shows all pairs.
+        </p>
 
         <div className="row market-toolbar">
           <div className="grow search-field">
@@ -446,6 +454,12 @@ export default function MarketPage() {
                 const pairAddr = String(m.pair)
                 const t0 = m.baseToken ?? {}
                 const t1 = m.quoteToken ?? {}
+                const volume = bigOrZero(win.volume_usd18)
+                const liquidity = bigOrZero(m.liquidity_usd18)
+                const fdv = bigOrZero(m.baseFdv18)
+                const thinSample =
+                  volume > 0n && (Number(win.txns ?? 0) <= 1 || Number(win.makers ?? 0) <= 1)
+                const testData = thinSample || (fdv > 0n && liquidity > fdv)
                 return (
                   <tr key={pairAddr} onClick={() => openPair(pairAddr)} className="market-row">
                     <td data-label="#" className="numbers">{i + 1}</td>
@@ -460,6 +474,12 @@ export default function MarketPage() {
                             <span>{t0.symbol ?? '?'}</span>
                             <span className="muted" aria-hidden="true">/</span>
                             <span>{t1.symbol ?? '?'}</span>
+                            {m.isStable && <span className="badge" title="Stablecoin pair">Stable</span>}
+                            {testData && (
+                              <span className="badge" title="Volume comes from a small test sample, or liquidity exceeds FDV">
+                                Test data
+                              </span>
+                            )}
                           </div>
                           <div className="muted small numbers">{m.pair?.slice(0, 10)}…</div>
                         </div>
@@ -496,7 +516,11 @@ export default function MarketPage() {
                       </td>
                     )}
                     {!hiddenCols.has('liquidity') && <td data-label="Liquidity" className="numbers">{fmtUsdCompact(m.liquidity_usd18)}</td>}
-                    {!hiddenCols.has('fdv') && <td data-label="FDV" className="numbers">{fmtUsdCompact(m.baseFdv18)}</td>}
+                    {!hiddenCols.has('fdv') && (
+                      <td data-label="FDV" className="numbers">
+                        {m.isStable ? <span className="muted" title="Not shown for stablecoin pairs">—</span> : fmtUsdCompact(m.baseFdv18)}
+                      </td>
+                    )}
                     {!hiddenCols.has('sparkline') && (
                       <td data-label="Sparkline"><Sparkline pair={pairAddr} flip={m.baseOnToken1} /></td>
                     )}
@@ -520,7 +544,7 @@ export default function MarketPage() {
         </div>
       </section>
 
-      <QwapPoolsPanel title="QWAP Pools (external)" />
+      {SHOW_QWAP_UI && <QwapPoolsPanel title="QWAP Pools (external)" />}
     </div>
   )
 }

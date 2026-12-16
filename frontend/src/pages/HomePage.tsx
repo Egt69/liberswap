@@ -15,14 +15,14 @@ const MODULES = [
     label: 'Open swap',
     icon: ArrowLeftRight,
     title: 'Swap',
-    description: 'Trade against LiberSwap and QWAP pools with one direct route per pair.',
+    description: 'Trade against LiberSwap pools with one direct route per pair.',
   },
   {
     to: '/liquidity',
     label: 'Manage pools',
     icon: Droplets,
     title: 'Liquidity',
-    description: 'Add or remove liquidity in LiberSwap pools and QWAP pairs.',
+    description: 'Add or remove liquidity in LiberSwap pools.',
   },
   {
     to: '/market',
@@ -35,8 +35,8 @@ const MODULES = [
     to: '/stablecoin',
     label: 'Open vault',
     icon: Landmark,
-    title: 'lUSD Vault',
-    description: 'Lock WETH or QMS, mint lUSD, and manage your collateral ratio.',
+    title: 'qUSD Vault',
+    description: 'Lock WETH or QMS, mint qUSD, and manage your collateral ratio.',
   },
 ]
 
@@ -56,10 +56,10 @@ export default function HomePage() {
           <span className="eyebrow">
             <span className="status-dot" /> Live on QMS Testnet
           </span>
-          <h1>Swap, provide, and mint lUSD on QMS.</h1>
+          <h1>Swap, provide, and mint qUSD on QMS.</h1>
           <p className="home-lede">
             LiberSwap is a non-custodial exchange for the QMS testnet. Swaps, liquidity, live market
-            data, and the lUSD collateral vault share one interface and one wallet connection.
+            data, and the qUSD collateral vault share one interface and one wallet connection.
           </p>
           <div className="home-actions">
             <Link className="btn btn-primary btn-lg" to="/dex">
@@ -112,7 +112,7 @@ export default function HomePage() {
           </div>
           <div className="network-row">
             <span>Stable assets</span>
-            <b>lUSD · kUSDC · kUSDT</b>
+            <b>qUSD · kUSDC · kUSDT</b>
           </div>
           <p className="network-note">
             Testnet only. These assets carry no monetary value and should never be treated as real

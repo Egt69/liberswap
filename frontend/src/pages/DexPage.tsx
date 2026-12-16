@@ -14,6 +14,8 @@ import TxStatus from '../components/TxStatus'
 import TokenSelect from '../components/TokenSelect'
 import TokenAvatar from '../components/TokenAvatar'
 import QwapPoolsPanel from '../components/QwapPoolsPanel'
+import { SHOW_QWAP_UI } from '../lib/ui'
+import { displaySymbol } from '../lib/pairs'
 import { createChart, ColorType, AreaSeries } from 'lightweight-charts'
 
 const MAX_UINT = (1n << 256n) - 1n
@@ -25,11 +27,13 @@ type TokenOpt = {
   decimals: number
   source: 'builtin' | 'indexer' | 'launched' | 'manual' | 'qwap'
   native?: boolean
+  /** Listed without searching. Other tokens appear only in search results. */
+  defaultVisible?: boolean
 }
 
 // QMS is the native token, represented on-chain by its WETH wrapper address.
 const BUILTINS: { symbol: string; address: Address; decimals: number; native?: boolean }[] = [
-  ...(STABLE.lusd ? [{ symbol: 'lUSD', address: STABLE.lusd, decimals: 18 }] : []),
+  ...(STABLE.lusd ? [{ symbol: 'qUSD', address: STABLE.lusd, decimals: 18 }] : []),
   { symbol: 'kUSDC', address: ADDR.kusdc, decimals: 18 },
   { symbol: 'kUSDT', address: ADDR.kusdt, decimals: 18 },
   { symbol: 'QMS', address: ADDR.weth, decimals: 18, native: true },
@@ -256,9 +260,19 @@ export default function DexPage() {
         symRes?.status === 'success' && symRes.result ? String(symRes.result) : undefined
       const onChainDec = decRes?.status === 'success' ? Number(decRes.result) : undefined
       const isQms = a === ADDR.weth.toLowerCase()
+      const source: TokenOpt['source'] = qwapTok
+        ? 'qwap'
+        : builtin
+          ? 'builtin'
+          : launchedAddrs.includes(a)
+            ? 'launched'
+            : idxTok
+              ? 'indexer'
+              : 'manual'
+      const isCurrent = a === inAddr.toLowerCase() || a === outAddr.toLowerCase()
       return {
         address: a,
-        symbol: isQms ? 'QMS' : qwapTok?.symbol || onChainSym || idxTok?.symbol || builtin?.symbol || shortAddr(a),
+        symbol: displaySymbol(a, qwapTok?.symbol || onChainSym || idxTok?.symbol || builtin?.symbol || shortAddr(a)),
         name: qwapTok?.name || idxTok?.name || undefined,
         native: isQms,
         decimals:
@@ -268,16 +282,33 @@ export default function DexPage() {
             : typeof idxTok?.decimals === 'number'
               ? idxTok.decimals
               : builtin?.decimals ?? 18),
-        source: qwapTok ? 'qwap' : builtin ? 'builtin' : launchedAddrs.includes(a) ? 'launched' : idxTok ? 'indexer' : 'manual',
+        source,
+        // Main assets and the user's own imports stay listed. Launched and
+        // indexer-only tokens appear once the user searches for them.
+        defaultVisible: isCurrent || source === 'builtin' || source === 'qwap' || source === 'manual',
       } as TokenOpt
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allAddrs.join(','), metaResults.length, indexerTokensQ.dataUpdatedAt, launchedAddrs.join(',')])
+  }, [allAddrs.join(','), metaResults.length, indexerTokensQ.dataUpdatedAt, launchedAddrs.join(','), inAddr, outAddr])
+
+  // QWAP stays in the data layer, but LiberSwap-only UI never lists its tokens.
+  const uiTokenOptions = useMemo(
+    () =>
+      SHOW_QWAP_UI
+        ? tokenOptions
+        : tokenOptions.filter(
+            (o) =>
+              o.source !== 'qwap' ||
+              o.address === inAddr.toLowerCase() ||
+              o.address === outAddr.toLowerCase(),
+          ),
+    [tokenOptions, inAddr, outAddr],
+  )
 
   const tokenSearchResults = useMemo(() => {
     const q = tokenQuery.trim().toLowerCase()
     if (!q) return []
-    return tokenOptions
+    return uiTokenOptions
       .filter(
         (o) =>
           o.symbol.toLowerCase().includes(q) ||
@@ -285,13 +316,13 @@ export default function DexPage() {
           o.address.toLowerCase().includes(q),
       )
       .slice(0, 12)
-  }, [tokenOptions, tokenQuery])
+  }, [uiTokenOptions, tokenQuery])
 
   const tokenIn: TokenOpt =
     tokenOptions.find((o) => o.address.toLowerCase() === inAddr.toLowerCase()) ??
     {
       address: inAddr.toLowerCase(),
-      symbol: inAddr.toLowerCase() === ADDR.weth.toLowerCase() ? 'QMS' : shortAddr(inAddr),
+      symbol: displaySymbol(inAddr, shortAddr(inAddr)),
       decimals: 18,
       source: 'manual',
       native: inAddr.toLowerCase() === ADDR.weth.toLowerCase(),
@@ -300,7 +331,7 @@ export default function DexPage() {
     tokenOptions.find((o) => o.address.toLowerCase() === outAddr.toLowerCase()) ??
     {
       address: outAddr.toLowerCase(),
-      symbol: outAddr.toLowerCase() === ADDR.weth.toLowerCase() ? 'QMS' : shortAddr(outAddr),
+      symbol: displaySymbol(outAddr, shortAddr(outAddr)),
       decimals: 18,
       source: 'manual',
       native: outAddr.toLowerCase() === ADDR.weth.toLowerCase(),
@@ -339,12 +370,6 @@ export default function DexPage() {
       setOutAddr(v)
     }
     setCustomInput('')
-  }
-
-  function pickLaunchedToken(a: string) {
-    if (a === inAddr) return
-    if (a === outAddr) setOutAddr(inAddr)
-    setInAddr(a)
   }
 
   // ---- Pair + reserves + quote (LiberSwap first, then QWAP) ---------------
@@ -633,7 +658,6 @@ export default function DexPage() {
 
   const statsPair = pairDex === 'liber' ? indexerPair.data : undefined
   const recentSwaps: any[] = pairDex === 'liber' ? indexerTrades.data?.trades ?? [] : []
-  const launchedOptions = tokenOptions.filter((o) => o.source === 'launched')
   const symFor = (addr: string | undefined): string => {
     if (!addr) return '?'
     const a = addr.toLowerCase()
@@ -706,9 +730,9 @@ export default function DexPage() {
                     <div className="grow" style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700 }}>
                         {o.symbol}
-                        {(o.source === 'qwap' || o.source === 'launched' || o.source === 'manual') && (
+                        {(o.source === 'launched' || o.source === 'manual' || (SHOW_QWAP_UI && o.source === 'qwap')) && (
                           <span className="muted small" style={{ marginLeft: 6, fontWeight: 500 }}>
-                            {o.source === 'qwap' ? 'QWAP' : o.source === 'launched' ? 'Launched' : 'Custom'}
+                            {o.source === 'launched' ? 'Launched' : o.source === 'manual' ? 'Custom' : 'QWAP'}
                           </span>
                         )}
                       </div>
@@ -730,18 +754,6 @@ export default function DexPage() {
           </div>
         )}
 
-        {launchedOptions.length > 0 && (
-          <div className="token-chip-row">
-            <span className="muted small">Launched tokens</span>
-            {launchedOptions.map((o) => (
-              <button key={o.address} className="token-chip" title={o.address} onClick={() => pickLaunchedToken(o.address)}>
-                <TokenAvatar address={o.address} symbol={o.symbol} size={16} />
-                {o.symbol}
-              </button>
-            ))}
-          </div>
-        )}
-
         <label className="field-label">From</label>
         <div className="row">
           <input
@@ -760,7 +772,7 @@ export default function DexPage() {
               Max
             </button>
           )}
-          <TokenSelect options={tokenOptions} value={tokenIn.address} onChange={handleSelectIn} label="From token" />
+          <TokenSelect options={uiTokenOptions} value={tokenIn.address} onChange={handleSelectIn} label="From token" />
         </div>
         <div className="muted small">
           Balance: {fmtUnitsShort(balInValue, tokenIn.decimals)} {tokenIn.symbol}
@@ -799,7 +811,7 @@ export default function DexPage() {
           <div className="input grow readonly-box numbers">
             {expectedOut !== undefined ? fmtUnitsShort(expectedOut, tokenOut.decimals, 8) : '-'}
           </div>
-          <TokenSelect options={tokenOptions} value={tokenOut.address} onChange={handleSelectOut} label="To token" />
+          <TokenSelect options={uiTokenOptions} value={tokenOut.address} onChange={handleSelectOut} label="To token" />
         </div>
         <div className="muted small">
           Balance: {fmtUnitsShort(balOutValue, tokenOut.decimals)} {tokenOut.symbol}
@@ -916,18 +928,20 @@ export default function DexPage() {
         <TxStatus state={tx.state} />
       </section>
 
-      <QwapPoolsPanel
-        onTrade={(from, to) => {
-          setInAddr(from)
-          setOutAddr(to)
-        }}
-      />
+      {SHOW_QWAP_UI && (
+        <QwapPoolsPanel
+          onTrade={(from, to) => {
+            setInAddr(from)
+            setOutAddr(to)
+          }}
+        />
+      )}
       </div>
 
       <div className="stack">
         <section className="card">
           <h2>Price Chart</h2>
-          {pairDex === 'qwap' ? (
+          {SHOW_QWAP_UI && pairDex === 'qwap' ? (
             <p className="muted">Chart unavailable for external QWAP pools. Swaps still route through the QWAP router.</p>
           ) : (
             <PairMiniChart pairAddr={pairAddr} />
@@ -950,7 +964,7 @@ export default function DexPage() {
         </div>
         <div className="kv">
           <span>Venue</span>
-          <b>{pairDex === 'qwap' ? 'QWAP' : pairDex === 'liber' ? 'LiberSwap' : '-'}</b>
+          <b>{SHOW_QWAP_UI && pairDex === 'qwap' ? 'QWAP' : pairDex === 'liber' ? 'LiberSwap' : '-'}</b>
         </div>
         <div className="kv">
           <span>{tokenIn.symbol} reserve</span>
@@ -962,17 +976,17 @@ export default function DexPage() {
         </div>
         <div className="kv">
           <span>{volume0Sym} volume (all-time)</span>
-          <b>{pairDex === 'liber' && indexerVolume.data ? `${indexerVolume.data.volume_token0_formatted ?? indexerVolume.data.volume_token0_raw} · ${indexerVolume.data.swap_count} swaps` : pairDex === 'qwap' ? 'External venue (not indexed)' : pairAddr ? 'Market data unavailable' : '-'}</b>
+          <b>{pairDex === 'liber' && indexerVolume.data ? `${indexerVolume.data.volume_token0_formatted ?? indexerVolume.data.volume_token0_raw} · ${indexerVolume.data.swap_count} swaps` : SHOW_QWAP_UI && pairDex === 'qwap' ? 'External venue (not indexed)' : pairAddr ? 'Market data unavailable' : '-'}</b>
         </div>
         <div className="kv">
           <span>{volume1Sym} volume (all-time)</span>
-          <b>{pairDex === 'liber' && indexerVolume.data ? `${indexerVolume.data.volume_token1_formatted ?? indexerVolume.data.volume_token1_raw}` : pairDex === 'qwap' ? 'External venue (not indexed)' : '-'}</b>
+          <b>{pairDex === 'liber' && indexerVolume.data ? `${indexerVolume.data.volume_token1_formatted ?? indexerVolume.data.volume_token1_raw}` : SHOW_QWAP_UI && pairDex === 'qwap' ? 'External venue (not indexed)' : '-'}</b>
         </div>
-        <div className="muted small">Indexed volume counts both sides of each swap. QWAP pools are not indexed by this app.</div>
+        <div className="muted small">Indexed volume counts both sides of each swap.</div>
         <h3>Recent swaps</h3>
         {!pairAddr ? (
           <p className="muted">No pool selected for this pair yet.</p>
-        ) : pairDex === 'qwap' ? (
+        ) : SHOW_QWAP_UI && pairDex === 'qwap' ? (
           <p className="muted">QWAP pools are external. Recent swaps are only indexed for LiberSwap pools.</p>
         ) : recentSwaps.length === 0 ? (
           <p className="muted">No swaps recorded for this pair yet.</p>
