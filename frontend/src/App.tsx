@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { ArrowLeftRight, Droplets, Gift, Landmark, Moon, Rocket, Sun, TrendingUp } from 'lucide-react'
 import ConnectButton from './components/ConnectButton'
 import HomePage from './pages/HomePage'
@@ -32,6 +32,8 @@ function SiteFooter() {
       <span className="footer-links">
         <Link to="/docs">Docs</Link>
         <span aria-hidden="true">·</span>
+        <a href="https://github.com/Egt69/liberswap" target="_blank" rel="noreferrer">GitHub</a>
+        <span aria-hidden="true">·</span>
         <Link to="/disclaimer">Disclaimer</Link>
       </span>
     </footer>
@@ -48,6 +50,7 @@ function readInitialTheme(): 'dark' | 'light' {
 
 export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme)
+  const location = useLocation()
 
   useEffect(() => {
     document.documentElement.classList.toggle('light', theme === 'light')
@@ -99,20 +102,28 @@ export default function App() {
       </header>
 
       <main className="main">
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/dex" element={<DexPage />} />
-          <Route path="/liquidity" element={<LiquidityPage />} />
-          <Route path="/market" element={<MarketPage />} />
-          <Route path="/market/:pairAddress" element={<TokenPage />} />
-          <Route path="/stablecoin" element={<StablecoinPage />} />
-          <Route path="/launch" element={<LaunchPage />} />
-          <Route path="/faucet" element={<FaucetPage />} />
-          <Route path="/docs" element={<DocsPage />} />
-          <Route path="/disclaimer" element={<DisclaimerPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+        <div key={location.pathname} className="page-transition">
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/dex" element={<DexPage />} />
+            <Route path="/liquidity" element={<LiquidityPage />} />
+            <Route path="/market" element={<MarketPage />} />
+            <Route path="/market/:pairAddress" element={<TokenPage />} />
+            <Route path="/stablecoin" element={<StablecoinPage />} />
+            <Route path="/launch" element={<LaunchPage />} />
+            <Route path="/faucet" element={<FaucetPage />} />
+            <Route path="/docs" element={<DocsPage />} />
+            <Route path="/disclaimer" element={<DisclaimerPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </div>
       </main>
+
+      {location.pathname !== '/dex' && !location.pathname.startsWith('/market/') && (
+        <Link to="/dex" className="btn btn-primary mobile-swap-fab" aria-label="Open swap">
+          <ArrowLeftRight size={18} />
+        </Link>
+      )}
 
       <nav className="mobile-nav" aria-label="Mobile">
         {NAV.map(({ to, label, icon: Icon }) => (

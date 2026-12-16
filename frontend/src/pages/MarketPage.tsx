@@ -5,6 +5,7 @@ import { useIndexer } from '../lib/useIndexer'
 import { fmtUsd8, fmtUsdCompact18 as fmtUsdCompact, value18 } from '../lib/format'
 import { displaySymbol, pairUsesToken1AsBase } from '../lib/pairs'
 import { useWatchlist, toggleWatch, addRecent } from '../lib/watchlist'
+import { isKnownDeploymentToken } from '../lib/knownTokens'
 import TokenAvatar from '../components/TokenAvatar'
 import QwapPoolsPanel from '../components/QwapPoolsPanel'
 import { SHOW_QWAP_UI } from '../lib/ui'
@@ -141,7 +142,7 @@ export default function MarketPage() {
   const [maxAge, setMaxAge] = useState<'any' | '1h' | '24h' | '7d'>('any')
   const [sortKey, setSortKey] = useState<SortKey | null>(null)
   const [sortDir, setSortDir] = useState<1 | -1>(-1)
-  const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set(['sparkline']))
+  const [hiddenCols, setHiddenCols] = useState<Set<string>>(new Set())
   const [copiedPair, setCopiedPair] = useState('')
   const [prevPrices, setPrevPrices] = useState<Map<string, string>>(new Map())
 
@@ -479,6 +480,13 @@ export default function MarketPage() {
                               <span className="badge" title="Volume comes from a small test sample, or liquidity exceeds FDV">
                                 Test data
                               </span>
+                            )}
+                            {(m.age_seconds ?? Infinity) < 86400 && <span className="badge badge-info">New</span>}
+                            {liquidity < 10_000n * 10n ** 18n && (
+                              <span className="badge" title="Liquidity is below $10,000">Low liquidity</span>
+                            )}
+                            {(!isKnownDeploymentToken(t0.address) || !isKnownDeploymentToken(t1.address)) && (
+                              <span className="badge" title="Not a known LiberSwap deployment">Unverified</span>
                             )}
                           </div>
                           <div className="muted small numbers">{m.pair?.slice(0, 10)}…</div>
