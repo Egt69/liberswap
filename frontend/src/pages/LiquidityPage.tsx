@@ -26,7 +26,7 @@ type TokenOpt = {
 }
 
 const BUILTINS: { symbol: string; address: Address; decimals: number; native?: boolean }[] = [
-  ...(STABLE.lusd ? [{ symbol: 'qUSD', address: STABLE.lusd, decimals: 18 }] : []),
+  ...(STABLE.lusd ? [{ symbol: 'LiberUSD', address: STABLE.lusd, decimals: 18 }] : []),
   { symbol: 'kUSDC', address: ADDR.kusdc, decimals: 18 },
   { symbol: 'kUSDT', address: ADDR.kusdt, decimals: 18 },
   { symbol: 'QMS', address: ADDR.weth, decimals: 18, native: true },

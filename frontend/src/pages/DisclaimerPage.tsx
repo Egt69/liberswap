@@ -24,7 +24,7 @@ export default function DisclaimerPage() {
       <section className="card">
         <h3 style={{ marginTop: 0 }}>2. No real value</h3>
         <p>
-          All tokens shown or distributed through LiberSwap — including kUSDC, kUSDT, qUSD, launched tokens, and LP
+          All tokens shown or distributed through LiberSwap — including kUSDC, kUSDT, LiberUSD, launched tokens, and LP
           tokens — are testnet tokens with no monetary value, no redemption rights, and no claim on any person or entity.
           They cannot be exchanged for real money, goods, or services, and any &quot;price&quot; displayed in the
           app is a testnet quotation for evaluation and interface purposes only.
@@ -69,12 +69,12 @@ export default function DisclaimerPage() {
       </section>
 
       <section className="card">
-        <h3 style={{ marginTop: 0 }}>6. qUSD stablecoin, Vault, and oracle risks</h3>
+        <h3 style={{ marginTop: 0 }}>6. LiberUSD stablecoin, Vault, and oracle risks</h3>
         <p>
-          qUSD is an experimental testnet CDP stablecoin. Minting qUSD creates a debt that must be repaid; your
+          LiberUSD is an experimental testnet CDP stablecoin. Minting LiberUSD creates a debt that must be repaid; your
           WETH or QMS collateral can be liquidated if the collateral ratio falls below the liquidation threshold.
           Liquidation is performed by third parties, returns collateral to the liquidator with a bonus, and can
-          result in the loss of some or all of your testnet collateral. qUSD has no real value, no issuer guarantee,
+          result in the loss of some or all of your testnet collateral. LiberUSD has no real value, no issuer guarantee,
           and no redemption right, and its market price is whatever the testnet pool quotes.
         </p>
         <p>

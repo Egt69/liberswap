@@ -36,6 +36,6 @@ export function displaySymbol(
 ): string {
   const a = address?.toLowerCase()
   if (a && ADDR.weth && a === ADDR.weth.toLowerCase()) return 'QMS'
-  if (a && STABLE.lusd && a === STABLE.lusd.toLowerCase()) return 'qUSD'
+  if (a && STABLE.lusd && a === STABLE.lusd.toLowerCase()) return 'LiberUSD'
   return symbol ?? '?'
 }

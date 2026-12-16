@@ -60,7 +60,7 @@ export const LEGACY_STABLES = new Set([
   '0x42c3eb898147e2894a0bc9f3ad907bec1e1a747b', // previous kUSDT deployment
   '0xa04beb7bfb7814195c817068f64823a4a2364bb7', // retired kUSDC (1B deployment)
   '0xa003bf7c649d6a3945e0cd65ca13b03d0174ea67', // retired kUSDT (1B deployment)
-  '0xd9c9e49fc89db9d215b2268f60bac0d5f8ac29a0', // retired kUSD CDP token, replaced by the qUSD deployment
+  '0xd9c9e49fc89db9d215b2268f60bac0d5f8ac29a0', // retired kUSD CDP token, replaced by the LiberUSD deployment
 ])
 
 export const LEGACY_PAIRS = new Set([

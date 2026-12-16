@@ -14,11 +14,11 @@ const LIBERSWAP_CONTRACTS: { label: string; address?: string }[] = [
   { label: 'Pair QMS/kUSDT', address: ADDR.pairWethKusdt },
   ...(STABLE.lusd
     ? [
-        { label: 'qUSD stablecoin', address: STABLE.lusd },
-        { label: 'qUSD Vault (CDP)', address: STABLE.vault },
+        { label: 'LiberUSD stablecoin', address: STABLE.lusd },
+        { label: 'LiberUSD Vault (CDP)', address: STABLE.vault },
         { label: 'WETH testnet price feed', address: STABLE.tcolOracle },
         { label: 'QMS testnet price feed', address: STABLE.nativeOracle },
-        { label: 'Pair qUSD/WETH', address: STABLE.pairLusdWeth },
+        { label: 'Pair LiberUSD/WETH', address: STABLE.pairLusdWeth },
       ]
     : []),
   { label: 'Token launch factory', address: ADDR.launchFactory },
@@ -101,7 +101,7 @@ const SECTIONS = [
   { id: 'evm', label: 'EVM compatibility' },
   { id: 'fees', label: 'Fees and finality' },
   { id: 'swap', label: 'Swap and liquidity' },
-  { id: 'stablecoin', label: 'qUSD stablecoin' },
+  { id: 'stablecoin', label: 'LiberUSD stablecoin' },
   { id: 'launch', label: 'Token launch' },
   { id: 'faucet', label: 'Faucet' },
   { id: 'contracts', label: 'Contracts' },
@@ -127,7 +127,7 @@ export default function DocsPage() {
         <section className="card doc-intro">
           <h2>LiberSwap on QMS Testnet</h2>
           <p>
-            LiberSwap is a non-custodial testnet DEX for swaps, liquidity, and token launches, plus a qUSD
+            LiberSwap is a non-custodial testnet DEX for swaps, liquidity, and token launches, plus a LiberUSD
             collateralized debt position (CDP) stablecoin. It follows the public QMS network configuration and the
             EVM behaviour documented by QMS Network. Everything here is
             experimental: tokens have no real value and you should never use real funds.
@@ -242,7 +242,7 @@ export default function DocsPage() {
           <p>
             Native QMS is supported and is wrapped as WETH9 automatically. It is always displayed as QMS. The two base
             test tokens are kUSDC and kUSDT, each with a fixed supply of 2 billion (18 decimals), and both have logos.
-            The qUSD stablecoin also has a built-in logo and a direct qUSD/WETH pool, so it can be swapped and used for
+            The LiberUSD stablecoin also has a built-in logo and a direct LiberUSD/WETH pool, so it can be swapped and used for
             liquidity like any other listed token.
           </p>
           <p>
@@ -266,36 +266,36 @@ export default function DocsPage() {
         </section>
 
         <section id="stablecoin" className="card doc-section">
-          <h2>qUSD stablecoin and Vault</h2>
+          <h2>LiberUSD stablecoin and Vault</h2>
           <p>
-            qUSD is a testnet collateralized debt position (CDP) stablecoin. You lock WETH or native QMS in the Vault
-            and mint qUSD against it. The same qUSD can be repaid later to reduce your debt and unlock collateral.
-            There is no interest, no governance token, and no real-world backing: qUSD is only a testnet asset.
-            qUSD is the interface name; the deployed token keeps its original on-chain symbol, so explorers and
+            LiberUSD is a testnet collateralized debt position (CDP) stablecoin. You lock WETH or native QMS in the Vault
+            and mint LiberUSD against it. The same LiberUSD can be repaid later to reduce your debt and unlock collateral.
+            There is no interest, no governance token, and no real-world backing: LiberUSD is only a testnet asset.
+            LiberUSD is the interface name; the deployed token keeps its original on-chain symbol, so explorers and
             wallets still show the old name.
           </p>
           <ul className="doc-list">
-            <li><b>Minimum collateral ratio:</b> 150%. At $1,000 of collateral you can mint at most about 666.66 qUSD.</li>
-            <li><b>Liquidation threshold:</b> 130%. Below this ratio anyone can repay the vault&apos;s qUSD debt and receive collateral plus a 5% liquidation bonus.</li>
+            <li><b>Minimum collateral ratio:</b> 150%. At $1,000 of collateral you can mint at most about 666.66 LiberUSD.</li>
+            <li><b>Liquidation threshold:</b> 130%. Below this ratio anyone can repay the vault&apos;s LiberUSD debt and receive collateral plus a 5% liquidation bonus.</li>
             <li><b>Partial liquidation:</b> the repaid amount must be at least 1% of the outstanding debt. The Vault seizes WETH first, then native QMS.</li>
-            <li><b>Approvals:</b> Vault actions use exact-amount approvals for WETH and qUSD repayments. Swap approvals use an unlimited allowance instead.</li>
+            <li><b>Approvals:</b> Vault actions use exact-amount approvals for WETH and LiberUSD repayments. Swap approvals use an unlimited allowance instead.</li>
             <li><b>Oracle age:</b> the Vault rejects a price older than 30 days. The administrator can update both testnet price feeds from the Stablecoin page.</li>
           </ul>
           <p>
             The deployment uses two <code>MockOracle</code> contracts, one for WETH and one for native QMS. Both start
-            at $1,000 so the example vault and the seeded qUSD/WETH pool are consistent with the existing QMS/kUSDC pool.
+            at $1,000 so the example vault and the seeded LiberUSD/WETH pool are consistent with the existing QMS/kUSDC pool.
             These are administrator-managed testnet feeds, not market prices. Lowering a feed can make existing vaults
             liquidatable, which is useful for testing the liquidation flow. A $1,000 WETH price with a 150% minimum
-            ratio means the liquidation price of a 600 qUSD debt against 1 WETH is $780.
+            ratio means the liquidation price of a 600 LiberUSD debt against 1 WETH is $780.
           </p>
           <p>
-            The deployer seeded one example vault with 1 WETH collateral and 600 qUSD debt, and created a
-            qUSD/WETH pool with 500 qUSD and 0.5 WETH. The remaining 100 qUSD is in the deployer wallet. Anyone can
-            deposit their own collateral, mint qUSD, swap it on the Swap page, or provide qUSD/WETH liquidity.
+            The deployer seeded one example vault with 1 WETH collateral and 600 LiberUSD debt, and created a
+            LiberUSD/WETH pool with 500 LiberUSD and 0.5 WETH. The remaining 100 LiberUSD is in the deployer wallet. Anyone can
+            deposit their own collateral, mint LiberUSD, swap it on the Swap page, or provide LiberUSD/WETH liquidity.
           </p>
           <p className="muted small">
-            qUSD is not a production stablecoin. The Vault, token, and oracles are experimental and unaudited, the
-            price feeds are centralized, and qUSD has no real value. Do not rely on this deployment for anything
+            LiberUSD is not a production stablecoin. The Vault, token, and oracles are experimental and unaudited, the
+            price feeds are centralized, and LiberUSD has no real value. Do not rely on this deployment for anything
             involving real funds.
           </p>
         </section>

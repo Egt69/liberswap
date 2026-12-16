@@ -33,7 +33,7 @@ type TokenOpt = {
 
 // QMS is the native token, represented on-chain by its WETH wrapper address.
 const BUILTINS: { symbol: string; address: Address; decimals: number; native?: boolean }[] = [
-  ...(STABLE.lusd ? [{ symbol: 'qUSD', address: STABLE.lusd, decimals: 18 }] : []),
+  ...(STABLE.lusd ? [{ symbol: 'LiberUSD', address: STABLE.lusd, decimals: 18 }] : []),
   { symbol: 'kUSDC', address: ADDR.kusdc, decimals: 18 },
   { symbol: 'kUSDT', address: ADDR.kusdt, decimals: 18 },
   { symbol: 'QMS', address: ADDR.weth, decimals: 18, native: true },
@@ -682,8 +682,8 @@ export default function DexPage() {
     : fmtUnits(reserveOut, tokenOut.decimals)
 
   return (
-    <div className="dex-layout">
-      <div className="dex-top">
+    <div className={`dex-layout${SHOW_QWAP_UI ? '' : ' solo'}`}>
+      <div className={`dex-top${SHOW_QWAP_UI ? '' : ' solo'}`}>
       <section className="card">
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', margin: 0 }}>
           <h2 style={{ margin: 0 }}>Swap</h2>

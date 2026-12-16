@@ -39,8 +39,8 @@ const MODULES = [
     to: '/stablecoin',
     label: 'Open vault',
     icon: Landmark,
-    title: 'qUSD Vault',
-    description: 'Lock WETH or QMS, mint qUSD, and manage your collateral ratio.',
+    title: 'LiberUSD Vault',
+    description: 'Lock WETH or QMS, mint LiberUSD, and manage your collateral ratio.',
   },
 ]
 
@@ -108,10 +108,10 @@ export default function HomePage() {
             <span className="pulse-live" /> Live on QMS Testnet
             {block ? ` · Block #${block}` : ''}
           </span>
-          <h1>Swap, provide, and mint qUSD on QMS.</h1>
+          <h1>Swap, provide, and mint LiberUSD on QMS.</h1>
           <p className="home-lede">
             LiberSwap is a non-custodial exchange for the QMS testnet. Swaps, liquidity, live market
-            data, and the qUSD collateral vault share one interface and one wallet connection.
+            data, and the LiberUSD collateral vault share one interface and one wallet connection.
           </p>
           <div className="home-actions">
             <Link className="btn btn-primary btn-lg" to="/dex">
@@ -170,7 +170,7 @@ export default function HomePage() {
           </div>
           <div className="network-row">
             <span>Stable assets</span>
-            <b>qUSD · kUSDC · kUSDT</b>
+            <b>LiberUSD · kUSDC · kUSDT</b>
           </div>
           <p className="network-note">
             Testnet only. These assets carry no monetary value and should never be treated as real

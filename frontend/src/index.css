@@ -131,6 +131,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
   -webkit-backdrop-filter: saturate(160%) blur(12px);
 }
 .topbar-inner {
+  position: relative;
   width: min(1240px, 100%); margin: 0 auto; padding: 0 24px;
   height: 58px; display: flex; align-items: center; gap: 18px;
 }
@@ -143,8 +144,10 @@ html.light .brand-logo-wrap .logo-for-dark { display: none; }
 html.light .brand-logo-wrap .logo-for-light { display: block; }
 
 .top-nav {
-  display: flex; align-items: stretch; align-self: stretch;
-  gap: 1px; margin-left: 16px; margin-right: auto;
+  position: absolute; left: 50%; top: 0; bottom: 0;
+  transform: translateX(-50%);
+  display: flex; align-items: stretch;
+  gap: 1px; margin: 0;
 }
 .nav-link {
   display: inline-flex; align-items: center; gap: 7px;
@@ -188,6 +191,8 @@ html.light .brand-logo-wrap .logo-for-light { display: block; }
   display: grid; grid-template-columns: minmax(0, 540px) minmax(300px, 560px);
   justify-content: center; gap: 16px; align-items: start;
 }
+.dex-layout.solo { max-width: 900px; }
+.dex-top.solo { grid-template-columns: minmax(0, 540px); justify-content: center; }
 .dex-layout .stack { min-width: 0; }
 
 /* Home */
@@ -708,7 +713,7 @@ html.light .wallet-modal-backdrop { background: rgba(24, 24, 27, 0.34); }
 .qwap-pool-reserves { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
 .qwap-pool-actions { display: flex; gap: 2px; flex: 0 0 auto; }
 
-/* Stablecoin (qUSD) */
+/* Stablecoin (LiberUSD) */
 .stable-page { width: 100%; max-width: 1120px; margin: 0 auto; }
 .stable-hero { background: var(--panel); }
 .stable-hero-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
@@ -850,7 +855,10 @@ html.light .wallet-modal-backdrop { background: rgba(24, 24, 27, 0.34); }
 @media (max-width: 1100px) {
   .network-chip { display: none; }
   .topbar-inner { gap: 10px; padding: 0 18px; }
-  .top-nav { margin-left: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .top-nav {
+    position: static; transform: none; margin-left: 6px; margin-right: auto;
+    min-width: 0; overflow-x: auto; scrollbar-width: none;
+  }
   .top-nav::-webkit-scrollbar { display: none; }
   .nav-link { padding: 0 9px; }
   .wallet-box { gap: 5px; }
@@ -928,6 +936,7 @@ html.light .wallet-modal-backdrop { background: rgba(24, 24, 27, 0.34); }
 }
 @media (max-width: 720px) {
   .dex-top { grid-template-columns: 1fr; }
+  .dex-top.solo { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .topbar-inner { padding: 0 14px; }
