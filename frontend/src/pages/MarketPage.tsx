@@ -15,9 +15,6 @@ type Tab = 'new' | 'trending' | 'gainers' | 'losers'
 type Tf = '5m' | '1h' | '6h' | '24h'
 type SortKey = 'price' | 'age' | 'txns' | 'volume' | 'makers' | 'change' | 'liquidity' | 'fdv'
 
-// Pairs below this liquidity are kept in "New pairs" only. Amounts stay bigint.
-const LOW_LIQUIDITY_USD18 = 100n * 10n ** 18n
-
 function bigOrZero(value: unknown): bigint {
   try {
     return BigInt(String(value ?? '0'))
@@ -153,11 +150,7 @@ export default function MarketPage() {
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase()
     let out = markets.filter((m) => {
-      // Quiet pairs stay available in "New pairs", not in the default view.
-      if (tab !== 'new') {
-        const txns = Number(m.windows?.[tf]?.txns ?? 0)
-        if (txns === 0 || bigOrZero(m.liquidity_usd18) < LOW_LIQUIDITY_USD18) return false
-      }
+      // Quiet and thin pairs stay visible in every tab, marked with a badge.
       if (q) {
         const hay = [
           m.token0?.name, m.token0?.symbol, m.token0?.address,
@@ -325,7 +318,8 @@ export default function MarketPage() {
           </div>
         </div>
         <p className="muted small" style={{ margin: '8px 0 0' }}>
-          Trending, Gainers, and Losers hide pairs with no trades or under $100 liquidity. New pairs shows all pairs.
+          All pairs are shown in every tab. Pairs with no trades in the selected window are marked “No trades”; thin
+          liquidity is marked “Low liquidity”. New pairs sorts by creation time.
         </p>
 
         <div className="row market-toolbar">
@@ -476,6 +470,11 @@ export default function MarketPage() {
                             <span className="muted" aria-hidden="true">/</span>
                             <span>{t1.symbol ?? '?'}</span>
                             {m.isStable && <span className="badge" title="Stablecoin pair">Stable</span>}
+                            {Number(win.txns ?? 0) === 0 && (
+                              <span className="badge badge-warn" title="No swaps in the selected window">
+                                No trades
+                              </span>
+                            )}
                             {testData && (
                               <span className="badge" title="Volume comes from a small test sample, or liquidity exceeds FDV">
                                 Test data
