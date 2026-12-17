@@ -388,13 +388,32 @@ async function refreshAccountInfos(seed: Uint8Array, walletId: string, count: nu
   accountInfos = [...accountInfos.filter((item) => item.walletId !== walletId), ...infos]
 }
 
+function clearLockTimer(): void {
+  if (lockTimer) {
+    clearTimeout(lockTimer)
+    lockTimer = null
+  }
+}
+
 function startLockTimer(): void {
-  if (lockTimer) clearTimeout(lockTimer)
+  clearLockTimer()
+  // Switching tabs must not lock the wallet. Browsers throttle timers in
+  // hidden tabs, so the countdown only runs while the page is visible and
+  // restarts when the user comes back.
+  if (typeof document !== 'undefined' && document.hidden) return
   lockTimer = setTimeout(() => lock(), lockMs)
 }
 
 function touch(): void {
   if (session) startLockTimer()
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!session) return
+    if (document.hidden) clearLockTimer()
+    else startLockTimer()
+  })
 }
 
 export type PublicWalletState = {
@@ -666,10 +685,7 @@ export async function unlock(password: string): Promise<PublicWalletState> {
 }
 
 function clearActiveSession(): void {
-  if (lockTimer) {
-    clearTimeout(lockTimer)
-    lockTimer = null
-  }
+  clearLockTimer()
   if (session) {
     wipe(session.seed)
     wipe(session.ecdsaKey)

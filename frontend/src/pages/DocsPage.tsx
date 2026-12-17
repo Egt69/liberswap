@@ -416,8 +416,9 @@ export default function DocsPage() {
         <section id="troubleshooting" className="card doc-section">
           <h2>Troubleshooting</h2>
           <ul className="doc-list">
-            <li><b>Wallet not detected.</b> Install MetaMask, Rabby, or OKX Wallet, unlock it, refresh, then connect again.</li>
-            <li><b>Wrong network.</b> Switch to QMS Testnet (chain ID 19480). Transactions on another chain will not appear here.</li>
+            <li><b>Wallet not detected.</b> Liber Wallet is created in the Wallet tab. Open it, unlock or import a 24-word recovery phrase, refresh, then click Connect Wallet.</li>
+            <li><b>Connect shows another address.</b> Reload the page. Older browser-wallet connections are no longer restored or auto-connected.</li>
+            <li><b>Wrong network.</b> Liber Wallet only uses QMS Testnet (chain ID 19480). Other networks are not supported.</li>
             <li><b>Transaction pending.</b> Block times are probabilistic. Wait for the receipt instead of resending and check the hash on QMSScan.</li>
             <li><b>Token missing.</b> Paste any ERC-20 address in Swap under Advanced settings. A pool must exist for the pair to trade.</li>
             <li><b>Balance not deducted after approve.</b> Approval only grants allowance; funds move when the swap or launch confirms.</li>

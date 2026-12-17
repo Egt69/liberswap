@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { useAccount, useConfig, useConnect, useDisconnect, useSwitchChain } from 'wagmi'
 import { Check, ChevronsUpDown, LogOut, Wallet, X } from 'lucide-react'
 import { qmsTestnet } from '../lib/chain'
@@ -7,38 +8,6 @@ import { chooseLiberAccount, liberAccountLabels } from '../lib/wallet/connector'
 import { humanizeError } from '../lib/useTx'
 import { useToast } from '../lib/toast'
 import { shortAddr } from '../lib/format'
-
-function detectInstalled(): Record<string, boolean> {
-  if (typeof window === 'undefined') return {}
-  const w = window as any
-  const eth = w.ethereum
-  const candidates: any[] = [
-    eth,
-    ...(Array.isArray(eth?.providers) ? eth.providers : []),
-    w.rabby?.ethereum,
-    w.okxwallet?.ethereum,
-  ].filter(Boolean)
-  const isOkx = candidates.some((p) => p?.isOKXWallet || p?.isOkxWallet)
-  const isRabby = candidates.some((p) => p?.isRabby)
-  const isMetaMask = candidates.some(
-    (p) =>
-      p?.isMetaMask && !p?.isRabby && !p?.isOKXWallet && !p?.isOkxWallet && !p?.isBraveWallet,
-  )
-  return {
-    metaMask: isMetaMask,
-    rabby: isRabby,
-    okxWallet: isOkx,
-    injected: candidates.length > 0,
-  }
-}
-
-function walletBadge(id: string): { letter: string; className: string; sub: string } {
-  if (id === 'liberWallet') return { letter: 'L', className: 'wallet-letter-purple', sub: 'Experimental hybrid smart account' }
-  if (id === 'metaMask') return { letter: 'M', className: 'wallet-letter-amber', sub: 'Browser extension & mobile' }
-  if (id === 'rabby') return { letter: 'R', className: 'wallet-letter-purple', sub: 'Multi-chain security extension' }
-  if (id === 'okxWallet') return { letter: 'O', className: 'wallet-letter-slate', sub: 'Multi-chain wallet extension' }
-  return { letter: 'W', className: 'wallet-letter-purple', sub: 'Any installed browser wallet' }
-}
 
 export default function ConnectButton() {
   const config = useConfig()
@@ -64,8 +33,8 @@ export default function ConnectButton() {
     prevConnectedRef.current = isConnected
   }, [isConnected, connector?.name, toast])
 
-  // Wallets such as Rabby can authorize several addresses at once. Ask which
-  // address to use instead of silently taking the first one.
+  // Liber Wallet can expose several addresses. Ask which one to use instead
+  // of silently taking the first one.
   useEffect(() => {
     if (!isConnected || !connector || !addresses || addresses.length <= 1) {
       if (!isConnected) {
@@ -116,18 +85,7 @@ export default function ConnectButton() {
     setAccountPicker(null)
   }
 
-  const installed = useMemo(() => detectInstalled(), [open])
-
-  const visibleConnectors = useMemo(
-    () => connectors.filter((c) => c.id === 'liberWallet'),
-    [connectors],
-  )
-
-  function isConnectorDetected(id: string): boolean {
-    if (id === 'liberWallet') return true
-    if (id === 'injected') return Boolean(installed.injected)
-    return Boolean(installed[id])
-  }
+  const visibleConnectors = connectors.filter((c) => c.id === 'liberWallet')
 
   if (isConnected && address) {
     return (
@@ -235,8 +193,8 @@ export default function ConnectButton() {
           >
             <div className="wallet-modal-head">
               <div>
-                <div className="modal-title">Connect a wallet</div>
-                <div className="muted small">Choose a wallet to use LiberSwap</div>
+                <div className="modal-title">Connect Liber Wallet</div>
+                <div className="muted small">Use the smart-account wallet created in this browser</div>
               </div>
               <button className="btn btn-ghost icon-btn" aria-label="Close wallet picker" onClick={() => setOpen(false)}>
                 <X size={18} />
@@ -245,15 +203,12 @@ export default function ConnectButton() {
 
             <div>
               {visibleConnectors.map((c) => {
-                const detected = isConnectorDetected(c.id)
-                const meta = walletBadge(c.id)
                 const rawIcon = (c as any).icon as string | undefined
-                const wideIcon = c.id === 'liberWallet'
                 return (
                   <button
                     key={c.id}
                     className="wallet-option wallet-option-row"
-                    disabled={!detected || isPending}
+                    disabled={isPending}
                     onClick={() => {
                       connect({ connector: c })
                       setOpen(false)
@@ -263,31 +218,27 @@ export default function ConnectButton() {
                       <img
                         src={rawIcon}
                         alt=""
-                        width={wideIcon ? 104 : 38}
+                        width={104}
                         height={38}
-                        style={{ objectFit: 'contain', borderRadius: wideIcon ? 0 : 12 }}
+                        style={{ objectFit: 'contain' }}
                       />
                     ) : (
-                      <span className={`wallet-letter ${meta.className}`}>{meta.letter}</span>
+                      <span className="wallet-letter wallet-letter-purple">L</span>
                     )}
                     <span className="grow" style={{ textAlign: 'left' }}>
-                      <span style={{ display: 'block', fontWeight: 750 }}>
-                        {c.id === 'injected' ? 'Browser wallet' : c.name}
+                      <span style={{ display: 'block', fontWeight: 750 }}>{c.name}</span>
+                      <span className="muted small" style={{ display: 'block' }}>
+                        Experimental hybrid smart account
                       </span>
-                      <span className="muted small" style={{ display: 'block' }}>{meta.sub}</span>
                     </span>
-                    {detected ? (
-                      <span className="badge badge-ok"><Check size={12} /> Detected</span>
-                    ) : (
-                      <span className="badge">Not detected</span>
-                    )}
+                    <span className="badge badge-ok"><Check size={12} /> Detected</span>
                   </button>
                 )
               })}
             </div>
 
             <p className="muted small" style={{ textAlign: 'center', margin: '12px 0 0' }}>
-              Only Liber Wallet is shown while this test build is active.
+              No wallet yet? <Link to="/wallet" onClick={() => setOpen(false)}>Create or unlock one</Link> on the Wallet page.
             </p>
             {error && <div className="error-text" style={{ marginTop: 10 }}>{humanizeError(error)}</div>}
           </div>

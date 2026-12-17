@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { encodeFunctionData, type Abi, type Address } from 'viem'
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi'
 import { qmsTestnet } from './chain'
+import { waitForReceipt } from './bundler'
 
 export type TxStatus = 'idle' | 'preparing' | 'signing' | 'pending' | 'success' | 'error'
 
@@ -46,7 +47,7 @@ export function humanizeError(e: unknown): string {
   const s = raw.toLowerCase()
   if (s.includes('account is undefined or null'))
     return 'Wallet returned no account. Unlock your wallet, select an account, then try connecting again.'
-  if (s.includes('liber wallet is locked') || s.includes('unlock liber wallet'))
+  if (s.includes('liber wallet is locked') || s.includes('wallet is locked') || s.includes('unlock liber wallet'))
     return 'Liber Wallet is locked. Unlock it on the Wallet page, then try again.'
   if (s.includes('not been authorized') || s.includes('unauthorized') || s.includes('from address'))
     return 'This address is not active in your wallet. Switch to the chosen account in your wallet, or reconnect and pick another address.'
@@ -54,10 +55,17 @@ export function humanizeError(e: unknown): string {
     return 'This wallet has no QMS for network gas. Send a small amount of QMS to your wallet address from the QMS faucet, then try again.'
   if (s.includes('aa13') || s.includes('aa14') || s.includes('aa15'))
     return 'Smart account deployment failed. Make sure the wallet has QMS for gas, then try again.'
-  if (s.includes('connector not found')) return 'No browser wallet found. Install MetaMask first.'
-  if (s.includes('providernotfounderror') || s.includes('provider not found'))
-    return 'Wallet not detected in this browser. Install Rabby, OKX Wallet, or MetaMask, then refresh.'
-  if (s.includes('failed to connect')) return 'Failed to connect wallet. Please try again.'
+  if (s.includes('connector not found') || s.includes('providernotfounderror') || s.includes('provider not found'))
+    return 'Liber Wallet is not ready. Refresh the page, unlock it on the Wallet page, then connect again.'
+  if (s.includes('failed to connect')) return 'Failed to connect Liber Wallet. Unlock it on the Wallet page, then try again.'
+  if (s.includes('aa25') || s.includes('invalid account nonce'))
+    return 'Another transaction from this wallet is still pending. Wait for it to confirm, then try again.'
+  if (s.includes('invalid userop signature'))
+    return 'The hybrid signature was rejected. Unlock Liber Wallet again and retry.'
+  if (s.includes('gas limits exceed the max gas per userop'))
+    return 'This transaction needs more gas than the bundler allows. Try a smaller amount or a simpler call.'
+  if (s.includes('preverificationgas'))
+    return 'The bundler rejected the gas overhead of this transaction. Please try again.'
   if (s.includes('insufficient allowance') || s.includes('transfer amount exceeds allowance'))
     return 'Allowance is too low. Click Approve first, then try again.'
   if (s.includes('user rejected') || s.includes('rejected the request') || s.includes('denied'))
@@ -119,7 +127,7 @@ export function useTx() {
   const publicClient = usePublicClient()
   const walletResult = useWalletClient() as unknown as Record<string, unknown>
   const walletClient = ((walletResult.data ?? walletResult.walletClient) as any) || null
-  const { address } = useAccount()
+  const { address, connector } = useAccount()
   const [state, setState] = useState<TxState>({ status: 'idle', message: '' })
 
   const reset = useCallback(() => setState({ status: 'idle', message: '' }), [])
@@ -134,32 +142,38 @@ export function useTx() {
         setState({ status: 'error', message: 'Wallet connection is not ready. Please try again.' })
         return false
       }
+      // Liber Wallet submits ERC-4337 UserOperations, not plain transactions.
+      // The connector builds and signs the operation itself, so chain-level gas
+      // estimation is unnecessary and its hash must be tracked on the bundler.
+      const isLiber = connector?.id === 'liberWallet'
       try {
         setState({ status: 'preparing', message: 'Preparing gas and checking the transaction...' })
-        const data = encodeFunctionData(call as any)
-        let gas: bigint
-        let maxFeePerGas: bigint
-        let maxPriorityFeePerGas: bigint
-        const estimated = await publicClient.estimateGas({
-          account: address,
-          to: call.address,
-          data,
-          value: call.value,
-        } as any)
-        gas = (estimated * 120n) / 100n
-        if (gas < 21000n) gas = 21000n
-        const block = await publicClient.getBlock({ blockTag: 'latest' }).catch(() => null)
-        let priority = 100000000n
-        try {
-          const est = await (publicClient as any).estimateMaxPriorityFeePerGas()
-          if (typeof est === 'bigint' && est > 0n) priority = est
-        } catch {
-          // Fall back to 0.1 gwei priority fee.
+        let gas: bigint | undefined
+        let maxFeePerGas: bigint | undefined
+        let maxPriorityFeePerGas: bigint | undefined
+        if (!isLiber) {
+          const data = encodeFunctionData(call as any)
+          const estimated = await publicClient.estimateGas({
+            account: address,
+            to: call.address,
+            data,
+            value: call.value,
+          } as any)
+          gas = (estimated * 120n) / 100n
+          if (gas < 21000n) gas = 21000n
+          const block = await publicClient.getBlock({ blockTag: 'latest' }).catch(() => null)
+          let priority = 100000000n
+          try {
+            const est = await (publicClient as any).estimateMaxPriorityFeePerGas()
+            if (typeof est === 'bigint' && est > 0n) priority = est
+          } catch {
+            // Fall back to 0.1 gwei priority fee.
+          }
+          const baseFee = (block as any)?.baseFeePerGas ?? 0n
+          maxPriorityFeePerGas = priority
+          maxFeePerGas = baseFee * 2n + priority
+          if (maxFeePerGas < maxPriorityFeePerGas) maxFeePerGas = maxPriorityFeePerGas
         }
-        const baseFee = (block as any)?.baseFeePerGas ?? 0n
-        maxPriorityFeePerGas = priority
-        maxFeePerGas = baseFee * 2n + priority
-        if (maxFeePerGas < maxPriorityFeePerGas) maxFeePerGas = maxPriorityFeePerGas
 
         setState({ status: 'signing', message: 'Waiting for wallet signature...' })
         const hash: string = await walletClient.writeContract({
@@ -175,12 +189,29 @@ export function useTx() {
           maxPriorityFeePerGas,
         } as any)
 
-        setState({ status: 'pending', message: 'Transaction sent. Waiting for chain confirmation...', hash })
+        setState({
+          status: 'pending',
+          message: isLiber
+            ? 'UserOperation sent. Waiting for the bundler to include it...'
+            : 'Transaction sent. Waiting for chain confirmation...',
+          hash,
+        })
+        let confirmedHash = hash
         try {
-          const receipt = await publicClient.waitForTransactionReceipt({ hash: hash as any })
-          if (receipt.status !== 'success') {
-            setState({ status: 'error', message: 'Transaction reverted on-chain.', hash })
-            return false
+          if (isLiber) {
+            const receipt = await waitForReceipt(hash)
+            // Explorer links need the bundle transaction hash, not the op hash.
+            confirmedHash = receipt.receipt?.transactionHash ?? hash
+            if (!receipt.success) {
+              setState({ status: 'error', message: 'Transaction reverted on-chain.', hash: confirmedHash })
+              return false
+            }
+          } else {
+            const receipt = await publicClient.waitForTransactionReceipt({ hash: hash as any })
+            if (receipt.status !== 'success') {
+              setState({ status: 'error', message: 'Transaction reverted on-chain.', hash })
+              return false
+            }
           }
         } catch (waitErr) {
           setState({
@@ -190,7 +221,7 @@ export function useTx() {
           })
           return false
         }
-        setState({ status: 'success', message: successMessage, hash })
+        setState({ status: 'success', message: successMessage, hash: confirmedHash })
         onSuccess?.()
         return true
       } catch (e) {
@@ -198,7 +229,7 @@ export function useTx() {
         return false
       }
     },
-    [address, publicClient, walletClient],
+    [address, connector, publicClient, walletClient],
   )
 
   return { state, run, reset }

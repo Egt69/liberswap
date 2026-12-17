@@ -1,5 +1,4 @@
 import { createConfig, http } from 'wagmi'
-import { injected } from 'wagmi/connectors'
 import { defineChain } from 'viem'
 import deploymentsJson from '../../../deployments/qms-testnet.json'
 import { liberWalletConnector } from './wallet/connector'
@@ -62,54 +61,14 @@ export const qmsTestnet = defineChain({
 
 export const wagmiConfig = createConfig({
   chains: [qmsTestnet],
-  // EIP-6963 discovery would add a second connector for every installed
-  // wallet (Rabby, OKX, Phantom, SubWallet, ...). The picker below lists an
-  // explicit, curated set instead so wallets never appear twice.
+  // Liber Wallet is the only supported connector. EIP-6963 discovery and
+  // injected connectors would auto-authorize browser extensions on reload,
+  // which surfaced a second wallet that was never chosen in this app.
   multiInjectedProviderDiscovery: false,
-  connectors: [
-    liberWalletConnector,
-    injected({
-      target: {
-        id: 'metaMask',
-        name: 'MetaMask',
-        provider(window: any) {
-          const eth = window?.ethereum
-          // MetaMask exposes the other injected wallets in `providers` when
-          // several extensions share the page.
-          const candidates = [eth, ...(Array.isArray(eth?.providers) ? eth.providers : [])]
-          return candidates.find(
-            (p: any) =>
-              p?.isMetaMask && !p.isRabby && !p.isOKXWallet && !p.isOkxWallet && !p.isBraveWallet,
-          )
-        },
-      },
-    }),
-    injected({
-      shimDisconnect: false,
-      target: {
-        id: 'rabby',
-        name: 'Rabby Wallet',
-        provider(window: any) {
-          const eth = window?.ethereum
-          if (eth?.isRabby) return eth
-          return window?.rabby?.ethereum
-        },
-      },
-    }),
-    injected({
-      shimDisconnect: false,
-      target: {
-        id: 'okxWallet',
-        name: 'OKX Wallet',
-        provider(window: any) {
-          const eth = window?.ethereum
-          if (eth?.isOKXWallet || eth?.isOkxWallet) return eth
-          return window?.okxwallet?.ethereum
-        },
-      },
-    }),
-    injected(),
-  ],
+  // Wallet keys live in memory and are wiped on reload, so persisting a wagmi
+  // session would only restore stale addresses from older builds.
+  storage: null,
+  connectors: [liberWalletConnector],
   transports: {
     [qmsTestnet.id]: http(RPC_URL),
   },

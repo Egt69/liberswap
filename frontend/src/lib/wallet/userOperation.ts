@@ -9,7 +9,7 @@ import {
   type Hex,
   type PublicClient,
 } from 'viem'
-import { estimateUserOperationGas, getUserOperationReceipt, sendUserOperation, waitForReceipt } from '../bundler'
+import { getUserOperationReceipt, sendUserOperation, waitForReceipt } from '../bundler'
 import { signEcdsaDigest, signMlDigest } from './core'
 
 const entryPointAbi = parseAbi([
@@ -30,6 +30,20 @@ const accountAbi = parseAbi([
 
 const PRIORITY_FEE = 2_000_000_000n
 const GAS_MARGIN = 120n
+// eth_estimateUserOperationGas simulates with an empty signature, so
+// HybridAccount.validateUserOp returns before paying prefund and the bundler
+// reports AA21. Send conservative explicit limits instead; the account pays
+// prefund from its own QMS balance once the real hybrid signature verifies.
+const PRE_VERIFICATION_GAS = 250_000n
+const DEPLOYED_VERIFICATION_GAS = 9_000_000n
+const UNDEPLOYED_VERIFICATION_GAS = 11_000_000n
+const DEPLOYED_MAX_CALL_GAS = 5_500_000n
+const UNDEPLOYED_MAX_CALL_GAS = 3_800_000n
+const MIN_CALL_GAS = 150_000n
+const EXECUTE_OVERHEAD_GAS = 100_000n
+const FALLBACK_CALL_GAS = 500_000n
+const FALLBACK_BATCH_CALL_GAS = 1_000_000n
+const EXTRA_BATCH_CALL_OVERHEAD = 30_000n
 
 export type PackedUserOperation = {
   sender: Address
@@ -113,6 +127,28 @@ export type SendArgs = {
   calls?: { target: Address; value: bigint; data: Hex }[]
 }
 
+async function estimateInnerCallGas(
+  client: PublicClient,
+  account: Address,
+  calls: { target: Address; value: bigint; data: Hex }[],
+): Promise<bigint | null> {
+  try {
+    const estimates = await Promise.all(
+      calls.map((call) =>
+        client.estimateGas({
+          account,
+          to: call.target,
+          value: call.value,
+          data: call.data,
+        } as any),
+      ),
+    )
+    return estimates.reduce((sum, value) => sum + value, 0n)
+  } catch {
+    return null
+  }
+}
+
 export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash: string; op: PackedUserOperation }> {
   const { client, account, entryPoint } = args
   const nonce = await client.readContract({
@@ -152,31 +188,37 @@ export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash:
   const baseFee = block.baseFeePerGas ?? 0n
   const maxFeePerGas = scaled(baseFee * 2n + PRIORITY_FEE)
 
-  const seedFields: WireFields = {
+  const calls = args.calls?.length
+    ? args.calls
+    : [{ target: args.target, value: args.value, data: args.data }]
+  const verificationGasLimit = deployed
+    ? DEPLOYED_VERIFICATION_GAS
+    : UNDEPLOYED_VERIFICATION_GAS
+  const maxCallGas = deployed ? DEPLOYED_MAX_CALL_GAS : UNDEPLOYED_MAX_CALL_GAS
+  const batchOverhead =
+    EXECUTE_OVERHEAD_GAS + BigInt(Math.max(calls.length - 1, 0)) * EXTRA_BATCH_CALL_OVERHEAD
+
+  let callGasLimit: bigint
+  const inner = await estimateInnerCallGas(client, account, calls)
+  if (inner !== null) {
+    callGasLimit = scaled(inner) + batchOverhead
+  } else {
+    // Approve + swap is estimated with each call separately, so the swap
+    // call fails while its approval is still pending. Use a safe batch limit.
+    callGasLimit = args.calls?.length ? FALLBACK_BATCH_CALL_GAS : FALLBACK_CALL_GAS
+  }
+  if (callGasLimit < MIN_CALL_GAS) callGasLimit = MIN_CALL_GAS
+  if (callGasLimit > maxCallGas) callGasLimit = maxCallGas
+
+  const fields: WireFields = {
     factory,
     factoryData,
-    callGasLimit: 1n,
-    verificationGasLimit: 1n,
-    preVerificationGas: 1n,
+    callGasLimit,
+    verificationGasLimit,
+    preVerificationGas: PRE_VERIFICATION_GAS,
     maxFeePerGas,
     maxPriorityFeePerGas: PRIORITY_FEE,
     signature: '0x',
-  }
-
-  const estimate = await estimateUserOperationGas(
-    toWire(account, nonce, callData, seedFields),
-    entryPoint,
-  )
-  const fields: WireFields = {
-    ...seedFields,
-    // The estimate runs with an empty signature, so it never executes the
-    // ML-DSA verifier. Reserve its measured full-path cost explicitly.
-    verificationGasLimit: (() => {
-      const estimated = scaled(BigInt(estimate.verificationGasLimit ?? 1))
-      return estimated > 12_000_000n ? estimated : 12_000_000n
-    })(),
-    callGasLimit: scaled(BigInt(estimate.callGasLimit ?? 1)),
-    preVerificationGas: scaled(BigInt(estimate.preVerificationGas ?? 1)),
   }
 
   const op: PackedUserOperation = {
