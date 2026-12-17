@@ -35,13 +35,6 @@ type EncryptedPayload = {
   cipher: { name: 'AES-GCM'; nonce: string; data: string }
 }
 
-type BackupFile = {
-  format: 'liber-wallet-encrypted-backup'
-  version: 1
-  address: string
-  payload: EncryptedPayload
-}
-
 type WalletMeta = { id: string; label: string; count: number }
 
 export type WalletAccount = {
@@ -511,7 +504,7 @@ export async function createWallet(password: string, label?: string): Promise<Pu
   const id = walletsMeta.length === 0 ? RECORD : nextWalletId()
   await writePayload(payload, id)
   const derived = await sessionFromMnemonic(mnemonic, id, 0)
-  lock()
+  clearActiveSession()
   const walletLabel = label?.trim() || (id === RECORD ? 'Liber Wallet' : `Wallet ${walletsMeta.length + 1}`)
   if (!walletsMeta.some((wallet) => wallet.id === id)) {
     walletsMeta = [...walletsMeta, { id, label: walletLabel, count: 1 }]
@@ -533,66 +526,23 @@ export async function addWallet(password: string, label?: string): Promise<Publi
   return createWallet(password, label)
 }
 
-/** Restore an encrypted backup as a new wallet (never overwrites an existing one). */
-export async function importWallet(json: string, password: string, label?: string): Promise<PublicWalletState> {
-  let backup: BackupFile
-  try {
-    backup = JSON.parse(json) as BackupFile
-  } catch {
-    throw new Error('This is not a Liber Wallet backup file.')
-  }
-  if (backup.format !== 'liber-wallet-encrypted-backup' || backup.version !== 1) {
-    throw new Error('Unsupported backup file.')
-  }
-  const mnemonic = await decryptMnemonic(backup.payload, password)
-  const id = nextWalletId()
-  const derived = await sessionFromMnemonic(mnemonic, id, 0)
-  if (backup.address && backup.address.toLowerCase() !== derived.ecdsaAddress.toLowerCase()) {
-    wipe(derived.seed)
-    wipe(derived.ecdsaKey)
-    wipe(derived.mlSeed)
-    wipe(derived.mlPublicKey)
-    throw new Error('Backup does not match this wallet.')
-  }
-  await writePayload(backup.payload, id)
-  lock()
-  const walletLabel = label?.trim() || `Imported ${walletsMeta.length + 1}`
-  walletsMeta = [...walletsMeta, { id, label: walletLabel, count: 1 }]
-  accountInfos = [...accountInfos.filter((item) => item.walletId !== id), accountInfo(derived, id, 0, 'Account 1')]
-  activeMeta = { walletId: id, index: 0 }
-  session = derived
-  await persistMeta()
-  startLockTimer()
-  notify()
-  return getState()
+function normalizeMnemonic(input: string): string {
+  return input.trim().toLowerCase().split(/\s+/).join(' ')
 }
 
-/** Kept for the original restore screen; restores into the primary wallet. */
-export async function importBackup(json: string, password: string): Promise<PublicWalletState> {
-  let backup: BackupFile
-  try {
-    backup = JSON.parse(json) as BackupFile
-  } catch {
-    throw new Error('This is not a Liber Wallet backup file.')
+/** Import a wallet from its 24-word recovery phrase and encrypt it with a new local password. */
+export async function importWalletFromMnemonic(input: string, password: string, label?: string): Promise<PublicWalletState> {
+  const mnemonic = normalizeMnemonic(input)
+  if (mnemonic.split(' ').length !== 24 || !validateMnemonic(mnemonic, wordlist)) {
+    throw new Error('Invalid recovery phrase. Enter all 24 words in order.')
   }
-  if (backup.format !== 'liber-wallet-encrypted-backup' || backup.version !== 1) {
-    throw new Error('Unsupported backup file.')
-  }
-  const mnemonic = await decryptMnemonic(backup.payload, password)
-  const id = RECORD
+  const payload = await encryptMnemonic(mnemonic, password)
+  const id = walletsMeta.length === 0 ? RECORD : nextWalletId()
   const derived = await sessionFromMnemonic(mnemonic, id, 0)
-  if (backup.address && backup.address.toLowerCase() !== derived.ecdsaAddress.toLowerCase()) {
-    wipe(derived.seed)
-    wipe(derived.ecdsaKey)
-    wipe(derived.mlSeed)
-    wipe(derived.mlPublicKey)
-    throw new Error('Backup does not match this wallet.')
-  }
-  await writePayload(backup.payload, id)
-  lock()
-  if (!walletsMeta.some((wallet) => wallet.id === id)) {
-    walletsMeta = [...walletsMeta, { id, label: 'Liber Wallet', count: 1 }]
-  }
+  await writePayload(payload, id)
+  clearActiveSession()
+  const walletLabel = label?.trim() || (id === RECORD ? 'Liber Wallet' : `Imported ${walletsMeta.length + 1}`)
+  walletsMeta = [...walletsMeta, { id, label: walletLabel, count: 1 }]
   accountInfos = [...accountInfos.filter((item) => item.walletId !== id), accountInfo(derived, id, 0, 'Account 1')]
   activeMeta = { walletId: id, index: 0 }
   session = derived
@@ -657,7 +607,7 @@ export async function switchWallet(walletId: string, password: string): Promise<
   const wallet = walletsMeta.find((item) => item.id === walletId)!
   const derived = await sessionFromMnemonic(mnemonic, walletId, 0)
   const previous = session
-  lock()
+  clearActiveSession()
   session = derived
   activeMeta = { walletId, index: 0 }
   await refreshAccountInfos(derived.seed, walletId, wallet.count || 1)
@@ -700,7 +650,7 @@ export async function unlock(password: string): Promise<PublicWalletState> {
   const index = Math.min(activeMeta.index, Math.max(wallet.count - 1, 0))
   const derived = await sessionFromMnemonic(mnemonic, wallet.id, index)
   const previous = session
-  lock()
+  clearActiveSession()
   session = derived
   activeMeta = { walletId: wallet.id, index }
   await refreshAccountInfos(derived.seed, wallet.id, wallet.count || 1)
@@ -715,7 +665,7 @@ export async function unlock(password: string): Promise<PublicWalletState> {
   return getState()
 }
 
-export function lock(): void {
+function clearActiveSession(): void {
   if (lockTimer) {
     clearTimeout(lockTimer)
     lockTimer = null
@@ -735,6 +685,10 @@ export function lock(): void {
     pendingRotation = null
   }
   clearPendingMnemonic()
+}
+
+export function lock(): void {
+  clearActiveSession()
   notify()
 }
 
@@ -745,20 +699,6 @@ export async function revealMnemonic(password: string): Promise<string> {
   const payload = await readPayload(session.walletId)
   if (!payload) throw new Error('No wallet found on this device.')
   return decryptMnemonic(payload, password)
-}
-
-export async function exportBackup(): Promise<string> {
-  touch()
-  if (!session) throw new Error('Wallet is locked.')
-  const payload = await readPayload(session.walletId)
-  if (!payload) throw new Error('No wallet found on this device.')
-  const backup: BackupFile = {
-    format: 'liber-wallet-encrypted-backup',
-    version: 1,
-    address: session.ecdsaAddress,
-    payload,
-  }
-  return JSON.stringify(backup, null, 2)
 }
 
 /** Consumed directly into a DOM node by the creation screen; never stored in React state. */

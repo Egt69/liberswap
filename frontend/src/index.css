@@ -402,6 +402,7 @@ html.light .card { box-shadow: 0 8px 24px rgba(24, 24, 27, 0.06); }
 }
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
 .input::placeholder { color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.mnemonic-input { height: auto; min-height: 92px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
 .readonly-box { display: flex; align-items: center; min-height: 40px; }
 .row { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
 .row.center { justify-content: center; margin: 10px 0; }

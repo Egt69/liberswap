@@ -23,14 +23,13 @@ export default function WalletAccountManager({ wallets, activeAccountId, onCreat
   const [walletName, setWalletName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [backupPassword, setBackupPassword] = useState('')
   const [importName, setImportName] = useState('')
   const [switchingWallet, setSwitchingWallet] = useState<string | null>(null)
   const [switchPassword, setSwitchPassword] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draftName, setDraftName] = useState('')
   const [addresses, setAddresses] = useState<Record<string, Address>>({})
-  const fileRef = useRef<HTMLInputElement>(null)
+  const importPhraseRef = useRef<HTMLTextAreaElement>(null)
 
   // Public receive addresses are smart accounts, not the ECDSA owner keys.
   // Resolve them once per key pair and reuse the connector's cache.
@@ -56,10 +55,9 @@ export default function WalletAccountManager({ wallets, activeAccountId, onCreat
     setError('')
     setPassword('')
     setConfirmPassword('')
-    setBackupPassword('')
     setWalletName('')
     setImportName('')
-    if (fileRef.current) fileRef.current.value = ''
+    if (importPhraseRef.current) importPhraseRef.current.value = ''
   }
 
   async function run(action: () => Promise<void>) {
@@ -86,12 +84,12 @@ export default function WalletAccountManager({ wallets, activeAccountId, onCreat
   }
 
   async function handleImportWallet() {
-    const file = fileRef.current?.files?.[0]
-    if (!file) return setError('Choose a backup file first.')
-    if (!backupPassword) return setError('Enter the backup password.')
+    const phrase = importPhraseRef.current?.value ?? ''
+    if (!phrase.trim()) return setError('Enter your 24-word recovery phrase.')
+    if (password.length < 12) return setError('Use at least 12 characters.')
+    if (password !== confirmPassword) return setError('Passwords do not match.')
     void run(async () => {
-      const json = await file.text()
-      await core.importWallet(json, backupPassword, importName || undefined)
+      await core.importWalletFromMnemonic(phrase, password, importName || undefined)
       closePanel()
       setOpen(false)
     })
@@ -300,8 +298,8 @@ export default function WalletAccountManager({ wallets, activeAccountId, onCreat
             <button className="btn btn-ghost" onClick={() => setPanel('wallet')}>
               <Plus size={14} /> Create another wallet
             </button>
-            <button className="btn btn-ghost" onClick={() => setPanel('import')}>
-              <Upload size={14} /> Import encrypted backup
+            <button className="btn btn-ghost" onClick={() => { setError(''); setPassword(''); setConfirmPassword(''); setImportName(''); setPanel('import') }}>
+              <Upload size={14} /> Import wallet
             </button>
           </div>
         </div>
@@ -326,10 +324,22 @@ export default function WalletAccountManager({ wallets, activeAccountId, onCreat
 
       {panel === 'import' && (
         <div className="wallet-panel">
-          <label className="field-label">Encrypted backup file</label>
-          <input ref={fileRef} className="input" type="file" accept="application/json,.json" />
-          <label className="field-label">Backup password</label>
-          <input className="input" type="password" value={backupPassword} onChange={(event) => setBackupPassword(event.target.value)} />
+          <label className="field-label" htmlFor="manager-import-phrase">Recovery phrase (24 words)</label>
+          <textarea
+            ref={importPhraseRef}
+            id="manager-import-phrase"
+            className="input mnemonic-input"
+            rows={3}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder="word1 word2 ... word24"
+          />
+          <label className="field-label">New password (at least 12 characters)</label>
+          <input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          <label className="field-label">Confirm password</label>
+          <input className="input" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
           <label className="field-label">Wallet name (optional)</label>
           <input className="input" placeholder="Imported wallet" value={importName} onChange={(event) => setImportName(event.target.value)} />
           <div className="row" style={{ margin: 0 }}>

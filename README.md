@@ -53,9 +53,9 @@ chain, the code is **unaudited**, and chain/bundler transactions still use ECDSA
 
 - **Keys and recovery** — creates a 24-word BIP-39 phrase locally. The ECDSA key
   is derived at `m/44'/60'/0'/0/{index}` and a separate ML-DSA-44 key is derived
-  from an HKDF-SHA256 seed (domain label `liber-wallet/ml-dsa-44/v1`). There is no
-  seed or private-key import UI; restore only from an encrypted backup file
-  exported by Liber Wallet.
+  from an HKDF-SHA256 seed (domain label `liber-wallet/ml-dsa-44/v1`). Restore a
+  wallet by pasting or typing its 24-word recovery phrase, then set a new local
+  password.
 - **Hybrid authorization** — both signatures are required over the unchanged
   `userOpHash`. Smart accounts implement ERC-1271 `isValidSignature`; relying
   contracts must verify with ERC-1271, not `ecrecover`. ML-DSA-44 comes from the
@@ -68,7 +68,7 @@ chain, the code is **unaudited**, and chain/bundler transactions still use ECDSA
   lock.
 - **Wallets and accounts** — create multiple wallets, add HD addresses, switch or
   rename accounts, reveal the phrase with the password, rotate keys, forget a
-  wallet, and export or restore an encrypted backup. When a wallet exposes more
+  wallet, and import a wallet from its recovery phrase. When a wallet exposes more
   than one address, the connect dialog asks which smart account to use and keeps
   reads, signing, and the header in sync.
 - **Payments and tokens** — receive QR, send native QMS and ERC-20 tokens, add a
@@ -97,8 +97,8 @@ Or run them separately:
 npm --prefix frontend run dev
 ```
 
-Open `http://localhost:5173/wallet`, create a wallet, store the 24 words offline,
-export the encrypted backup, then connect **Liber Wallet** from the picker. The
+Open `http://localhost:5173/wallet`, create a wallet, store the 24 words offline
+(or restore by pasting the phrase), then connect **Liber Wallet** from the picker. The
 first UserOperation needs an EntryPoint deposit or native QMS on the smart
 account; see [`BUNDLER.md`](BUNDLER.md) and `scripts/deposit-entrypoint.ps1`.
 

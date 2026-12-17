@@ -100,17 +100,6 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
     }
   }
 
-  function downloadBackup() {
-    void core.exportBackup().then((json) => {
-      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'liber-wallet-backup.json'
-      link.click()
-      URL.revokeObjectURL(url)
-    }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Backup failed.'))
-  }
-
   return (
     <section className="card wallet-settings">
       <h2>Settings</h2>
@@ -127,7 +116,6 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
         }}
       />
       <div className="row">
-        <button className="btn btn-secondary" onClick={downloadBackup}>Export encrypted backup</button>
         <button className="btn btn-secondary" onClick={onToggleTheme}>Theme: {theme}</button>
       </div>
 

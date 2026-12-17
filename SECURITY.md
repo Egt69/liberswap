@@ -6,12 +6,12 @@ Allowed claim: *"Experimental hybrid post-quantum signature authorization for sm
 
 ## What the wallet does
 
-- Creates a 24-word BIP-39 phrase locally. No seed phrase or private key can be imported or pasted into any field.
+- Creates a 24-word BIP-39 phrase locally. A wallet can also be restored by pasting or typing its 24-word recovery phrase and setting a new local password. No private key can be imported or pasted.
 - Derives the ECDSA key at `m/44'/60'/0'/0/0` and a separate 32-byte ML-DSA-44 seed with HKDF-SHA256, domain-separated by `liber-wallet/ml-dsa-44/v1`.
 - ML-DSA-44 keys, signing, and verification come from the vetted RustCrypto `ml-dsa` crate compiled to WASM. No cryptography is implemented by hand here.
 - Encrypts the phrase with PBKDF2-SHA256 (310,000 iterations) and AES-256-GCM. Only ciphertext, salt, and nonce are stored in IndexedDB. Nothing secret is written to localStorage, sessionStorage, analytics, or logs.
 - Locks automatically after 5 minutes; the Lock button is always visible when unlocked. Decrypted key bytes live only in one isolated module and are zeroized on lock.
-- Restores only from an encrypted backup file exported by Liber Wallet, using its password.
+- Restores from the 24-word recovery phrase; the phrase is encrypted in IndexedDB with the new local password.
 
 ## Threat model
 
@@ -20,8 +20,8 @@ The main risk is **XSS**. If an attacker can execute script in this origin, they
 Other limits:
 
 - The browser and device are trusted. Malware, extensions, or a compromised OS can read memory or observe the screen.
-- Password strength determines offline brute-force resistance of the backup. A weak password makes the encrypted file attackable if it leaks.
-- The exported backup is encrypted, not secret-free. Anyone with the file and password can restore the wallet.
+- Password strength determines offline brute-force resistance of the local encrypted wallet. A weak password makes the stored ciphertext attackable if it leaks.
+- Anyone with the 24-word recovery phrase can restore the wallet. Keep it offline and never paste a phrase that holds real funds into this testnet app.
 - The wagmi connector sends every dapp transaction through the local bundler after an in-page signing prompt. `signMessage`/`signTypedData` return hybrid signatures that relying contracts must verify with ERC-1271, not `ecrecover`.
 - Local self-checks are available from the dev server console with `import('/src/lib/wallet/selftest.ts').then((m) => m.runSelfTests())`. They cover BIP-39/HD vectors, ML-DSA vectors, encryption, packing, and formatting, but they are not an audit.
 - The RustCrypto ML-DSA crate and the Solidity verifier used by the smart account have **not** been independently audited.

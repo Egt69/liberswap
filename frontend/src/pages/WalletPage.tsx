@@ -7,7 +7,7 @@ import WalletActivity from '../components/wallet/WalletActivity'
 import WalletHome from '../components/wallet/WalletHome'
 import WalletSettings from '../components/wallet/WalletSettings'
 
-type Step = 'checking' | 'locked' | 'create' | 'show' | 'confirm' | 'ready'
+type Step = 'checking' | 'locked' | 'create' | 'import' | 'show' | 'confirm' | 'ready'
 
 function passwordStrength(value: string): { score: number; label: string } {
   if (!value) return { score: 0, label: 'Enter a password' }
@@ -29,13 +29,11 @@ export default function WalletPage({ theme, onToggleTheme }: { theme: 'dark' | '
   const [acknowledged, setAcknowledged] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [importPassword, setImportPassword] = useState('')
-  const [importError, setImportError] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [confirmWords, setConfirmWords] = useState(['', '', ''])
 
   const mnemonicRef = useRef<HTMLDivElement>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const importPhraseRef = useRef<HTMLTextAreaElement>(null)
 
   const challenge = useMemo(() => {
     const indices: number[] = []
@@ -113,18 +111,29 @@ export default function WalletPage({ theme, onToggleTheme }: { theme: 'dark' | '
     setStep('ready')
   }
 
+  function openImport() {
+    setError('')
+    setPassword('')
+    setConfirmPassword('')
+    if (importPhraseRef.current) importPhraseRef.current.value = ''
+    setStep('import')
+  }
+
   async function handleImport() {
-    const file = fileRef.current?.files?.[0]
-    if (!file) return setImportError('Choose a backup file first.')
+    const phrase = importPhraseRef.current?.value ?? ''
+    if (!phrase.trim()) return setError('Enter your 24-word recovery phrase.')
+    if (password.length < 12) return setError('Use at least 12 characters.')
+    if (password !== confirmPassword) return setError('Passwords do not match.')
     setBusy(true)
-    setImportError('')
+    setError('')
     try {
-      const json = await file.text()
-      await core.importBackup(json, importPassword)
-      setImportPassword('')
+      await core.importWalletFromMnemonic(phrase, password)
+      if (importPhraseRef.current) importPhraseRef.current.value = ''
+      setPassword('')
+      setConfirmPassword('')
       setStep('ready')
     } catch (cause) {
-      setImportError(cause instanceof Error ? cause.message : 'Backup could not be restored.')
+      setError(cause instanceof Error ? cause.message : 'Wallet could not be imported.')
     } finally {
       setBusy(false)
     }
@@ -154,20 +163,11 @@ export default function WalletPage({ theme, onToggleTheme }: { theme: 'dark' | '
               onChange={(event) => setPassword(event.target.value)}
             />
             <button className="btn btn-primary" disabled={busy} onClick={handleUnlock}>Unlock wallet</button>
-            <div className="wallet-divider">or restore from an encrypted backup</div>
-            <input ref={fileRef} className="input" type="file" accept="application/json,.json" />
-            <input
-              className="input"
-              type="password"
-              placeholder="Backup password"
-              value={importPassword}
-              onChange={(event) => setImportPassword(event.target.value)}
-            />
-            {importError && <p className="error-text">{importError}</p>}
-            <button className="btn btn-secondary" disabled={busy} onClick={handleImport}>
-              <Upload size={14} /> Restore backup
+            <div className="wallet-divider">or restore from your recovery phrase</div>
+            <button className="btn btn-secondary" disabled={busy} onClick={openImport}>
+              <Upload size={14} /> Import wallet
             </button>
-            <button className="btn btn-ghost" onClick={() => { setError(''); setImportError(''); setStep('create') }}>Create a new wallet instead</button>
+            <button className="btn btn-ghost" onClick={() => { setError(''); setPassword(''); setConfirmPassword(''); setStep('create') }}>Create a new wallet instead</button>
           </div>
         )}
 
@@ -200,10 +200,63 @@ export default function WalletPage({ theme, onToggleTheme }: { theme: 'dark' | '
             />
             <label className="check-row">
               <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />
-              I understand the phrase is shown once and cannot be recovered without my backup.
+              I understand I must save the 24-word recovery phrase offline to restore this wallet.
             </label>
             <button className="btn btn-primary" disabled={busy} onClick={handleCreate}>Create wallet</button>
-            <button className="btn btn-ghost" onClick={() => setStep('locked')}>Restore from backup</button>
+            <button className="btn btn-ghost" onClick={openImport}>Import wallet with recovery phrase</button>
+            {state.hasWallet && (
+              <button className="btn btn-ghost" onClick={() => { setError(''); setStep('locked') }}>Back to unlock</button>
+            )}
+          </div>
+        )}
+
+        {step === 'import' && (
+          <div className="wallet-form">
+            <h3>Import wallet</h3>
+            <div className="alert alert-warn">
+              QMS Testnet only. Never paste a recovery phrase that holds real funds or comes from another wallet.
+            </div>
+            <label className="field-label" htmlFor="import-phrase">Recovery phrase (24 words)</label>
+            <textarea
+              ref={importPhraseRef}
+              id="import-phrase"
+              className="input mnemonic-input"
+              rows={3}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              placeholder="word1 word2 ... word24"
+            />
+            <label className="field-label" htmlFor="import-password">New password (at least 12 characters)</label>
+            <input
+              id="import-password"
+              className="input"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <label className="field-label" htmlFor="import-confirm-password">Confirm password</label>
+            <input
+              id="import-confirm-password"
+              className="input"
+              type="password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+            />
+            <button className="btn btn-primary" disabled={busy} onClick={handleImport}>Import wallet</button>
+            <button
+              className="btn btn-ghost"
+              onClick={() => {
+                if (importPhraseRef.current) importPhraseRef.current.value = ''
+                setError('')
+                setPassword('')
+                setConfirmPassword('')
+                setStep(state.hasWallet ? 'locked' : 'create')
+              }}
+            >
+              Back
+            </button>
           </div>
         )}
 
