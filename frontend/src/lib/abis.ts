@@ -151,6 +151,11 @@ export const stableFactoryAbi = parseAbi([
   'event PairCreated(address indexed token0, address indexed token1, address pair, uint256 pairCount)',
 ])
 
+export const entryPointAbi = parseAbi([
+  'function balanceOf(address account) view returns (uint256)',
+  'function depositTo(address account) payable',
+])
+
 export const faucetAbi = parseAbi([
   'function claim(address token)',
   'function claimAll()',

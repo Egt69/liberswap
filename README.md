@@ -11,15 +11,20 @@ LiberSwap is a working DeFi application on QMS Testnet:
   Vault against WETH and native QMS collateral, with two administrator-managed
   testnet price feeds and a seeded LiberUSD/WETH pool. The deployed token keeps its
   original on-chain symbol; the interface displays it as LiberUSD.
+- **Liber Wallet** — a built-in, non-custodial smart-account wallet for QMS
+  Testnet using ERC-4337 v0.7 and experimental hybrid ECDSA + ML-DSA-44
+  authorization. See [Liber Wallet](#liber-wallet).
 - **Market data** — direct browser reads from QMS RPC and the public QMSScan API
   for pairs, candles, trades, volume, and holders. An optional Rust indexer can
   serve the same data from a SQLite cache.
 - **Frontend** — Swap, Liquidity, Market, Token, Stablecoin, Launch, Faucet,
-  Docs, and Disclaimer pages in a responsive React application.
+  Wallet, Docs, and Disclaimer pages in a responsive React application.
 
-For the program submission summary, see [`SUBMISSION.md`](SUBMISSION.md). For the
-demo script and limitations, see [`DEMO_NOTES.md`](DEMO_NOTES.md). Mainnet
-readiness items are tracked in [`MAINNET_CHECKLIST.md`](MAINNET_CHECKLIST.md).
+Related docs: [`SUBMISSION.md`](SUBMISSION.md) for the program submission summary,
+[`DEMO_NOTES.md`](DEMO_NOTES.md) for the demo script and limitations,
+[`MAINNET_CHECKLIST.md`](MAINNET_CHECKLIST.md) for mainnet readiness,
+[`BUNDLER.md`](BUNDLER.md) for local bundler setup, and [`SECURITY.md`](SECURITY.md)
+for the wallet threat model.
 
 ## Active deployment
 
@@ -33,6 +38,97 @@ frontend read from that file.
 
 If QMS Testnet restarts from a new genesis, rerun the deployment scripts. They
 write the new addresses back to the deployment file.
+
+## Liber Wallet
+
+Liber Wallet is a built-in non-custodial smart-account wallet for QMS Testnet.
+It uses ERC-4337 v0.7 and experimental hybrid ECDSA + ML-DSA-44 authorization for
+smart accounts.
+
+Allowed claim: *"Experimental hybrid post-quantum signature authorization for
+smart accounts on QMS Testnet."* Liber Wallet is **not** a quantum-safe wallet or
+chain, the code is **unaudited**, and chain/bundler transactions still use ECDSA.
+
+### What it does
+
+- **Keys and recovery** — creates a 24-word BIP-39 phrase locally. The ECDSA key
+  is derived at `m/44'/60'/0'/0/{index}` and a separate ML-DSA-44 key is derived
+  from an HKDF-SHA256 seed (domain label `liber-wallet/ml-dsa-44/v1`). There is no
+  seed or private-key import UI; restore only from an encrypted backup file
+  exported by Liber Wallet.
+- **Hybrid authorization** — both signatures are required over the unchanged
+  `userOpHash`. Smart accounts implement ERC-1271 `isValidSignature`; relying
+  contracts must verify with ERC-1271, not `ecrecover`. ML-DSA-44 comes from the
+  RustCrypto `ml-dsa` crate compiled to WASM in a Web Worker, and the Solidity
+  verifier is `skalenetwork/mldsa-solidity`.
+- **Local encryption** — the phrase is encrypted with PBKDF2-SHA256 (310,000
+  iterations) and AES-256-GCM. Only ciphertext, salt, and nonce are stored in
+  IndexedDB; nothing secret is written to localStorage, logs, or analytics.
+  Auto-lock can be set from 1 to 60 minutes, and decrypted key bytes are wiped on
+  lock.
+- **Wallets and accounts** — create multiple wallets, add HD addresses, switch or
+  rename accounts, reveal the phrase with the password, rotate keys, forget a
+  wallet, and export or restore an encrypted backup. When a wallet exposes more
+  than one address, the connect dialog asks which smart account to use and keeps
+  reads, signing, and the header in sync.
+- **Payments and tokens** — receive QR, send native QMS and ERC-20 tokens, add a
+  custom token by contract address, and view balances and activity. Display and
+  copy use the smart-account address, never the ECDSA owner address.
+- **Dapp connector** — a custom wagmi connector appears in the picker as **Liber
+  Wallet**; other connectors are hidden. An in-page signing prompt warns about
+  approvals and unlimited allowances, and batched calls (such as approve + swap)
+  use `executeBatch`.
+- **Local bundler** — a local Alto bundler runs in unsafe/non-tracing mode because
+  the QMS RPC has no `debug_traceCall`. See [`BUNDLER.md`](BUNDLER.md) for the
+  rationale and limits.
+
+### Try locally
+
+Start the Vite dev server and the local bundler together:
+
+```powershell
+.\scripts\start-local.ps1
+```
+
+Or run them separately:
+
+```powershell
+.\scripts\run-bundler.ps1
+npm --prefix frontend run dev
+```
+
+Open `http://localhost:5173/wallet`, create a wallet, store the 24 words offline,
+export the encrypted backup, then connect **Liber Wallet** from the picker. The
+first UserOperation needs an EntryPoint deposit or native QMS on the smart
+account; see [`BUNDLER.md`](BUNDLER.md) and `scripts/deposit-entrypoint.ps1`.
+
+### Wallet contracts and tests
+
+Wallet deployment addresses live in
+[`deployments/qms-testnet.json`](deployments/qms-testnet.json) (ML-DSA verifier,
+EntryPoint v0.7, SenderCreator, and the HybridAccountFactory). Deployment scripts:
+
+- `script/DeployMldsaVerifier.s.sol` — deploys the ML-DSA-44 verifier.
+- `script/DeployEntryPointV07.s.sol` — deploys EntryPoint v0.7 and SenderCreator.
+- `script/DeployHybridWallet.s.sol` — deploys the HybridAccountFactory.
+
+Run the contract tests from `contracts/`:
+
+```powershell
+forge test
+$env:FOUNDRY_PROFILE = 'pq'
+forge test
+```
+
+Local browser self-checks (from the dev server console) cover BIP-39/HD vectors,
+ML-DSA vectors, encryption, packing, and formatting:
+
+```js
+const m = await import('/src/lib/wallet/selftest.ts')
+await m.runSelfTests()
+```
+
+They are self-checks, not an audit.
 
 ## Quick start
 
@@ -56,6 +152,8 @@ Deployment scripts:
 - `script/DeployStablecoin.s.sol` — lUSD token, Vault, testnet oracles,
   example position, and lUSD/WETH pool. It is testnet-only and rejects other
   chain IDs. Set `STABLE_DRY_RUN=true` to simulate without writing the JSON.
+- `script/DeployMldsaVerifier.s.sol`, `script/DeployEntryPointV07.s.sol`,
+  `script/DeployHybridWallet.s.sol` — Liber Wallet contracts.
 
 ### Frontend
 
@@ -81,6 +179,8 @@ The API listens on `http://127.0.0.1:8080` by default. See
 ## Frontend pages
 
 - `/` — home with live network status and module entry points.
+- `/wallet` — Liber Wallet: create, unlock, back up, receive, send, tokens, and
+  account management.
 - `/dex` — swap any pair with a direct pool on LiberSwap or QWAP, including
   native QMS, with slippage and deadline controls, price impact, pool stats, and
   recent swaps.
@@ -101,7 +201,8 @@ The API listens on `http://127.0.0.1:8080` by default. See
 ## Design and safety rules
 
 - Swap approvals use `MAX_UINT`; liquidity and Vault approvals use exact
-  amounts.
+  amounts. Liber Wallet's signing prompt warns before any approval and flags
+  unlimited allowances.
 - Slippage is capped at 50% (`5000` bps) with an inline error and blocked
   submit. The default deadline is 20 minutes and can be set from 1 to 180
   minutes.
@@ -123,6 +224,9 @@ The API listens on `http://127.0.0.1:8080` by default. See
 - The chain definition uses the predeployed Multicall3 address. The WETH9
   wrapper is deployed by the project because the pre-existing external WETH on
   QMS Testnet is not compatible with the standard deposit flow.
+- Liber Wallet is browser-only: no backend, VPS, analytics, or third-party
+  scripts. Never use real seed phrases, private keys, or funds; chain ID `19480`
+  only.
 
 ## Deployment
 
@@ -144,13 +248,20 @@ enabled after the site is connected to Cloudflare.
   sources and changes. If you share modified DEX code, keep it under GPL-3.0 and
   document your changes.
 - Launch, indexer, and frontend code is MIT unless a folder says otherwise.
-- OpenZeppelin Contracts is MIT. forge-std is Apache-2.0 or MIT.
+- OpenZeppelin Contracts is MIT. forge-std is Apache-2.0 or MIT. The ML-DSA
+  verifier (`skalenetwork/mldsa-solidity`), RustCrypto `ml-dsa`, and ERC-4337
+  contracts follow their own upstream licenses and are unaudited here.
 
 ## Known limits
 
-See [`DEMO_NOTES.md`](DEMO_NOTES.md) for the complete list. The main points:
+See [`DEMO_NOTES.md`](DEMO_NOTES.md) and [`SECURITY.md`](SECURITY.md) for the
+complete lists. The main points:
 
 - Everything is testnet software with no audit and no real value.
+- Liber Wallet's hybrid authorization is experimental; it is not a quantum-safe
+  wallet or chain, and chain/bundler transactions still use ECDSA.
+- The local bundler runs without full validation simulation because QMS RPC has
+  no `debug_traceCall`; it is not production infrastructure.
 - lUSD prices are centrally managed testnet mocks.
 - Direct mode relies on the public QMSScan API and can be rate-limited.
 - The frontend bundle is not route-split yet.

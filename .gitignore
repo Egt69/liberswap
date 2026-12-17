@@ -11,6 +11,9 @@ contracts/out/
 contracts/cache/
 contracts/broadcast/
 indexer/target/
+pq/target/
+tools/
+bundler/alto/
 vendor/
 
 # Local indexer data
@@ -19,6 +22,9 @@ indexer/*.db-wal
 indexer/*.db-shm
 indexer/*.log
 indexer/*.bak-*
+
+# Local unused assets
+/liberwallet.gif
 
 # Editor and OS files
 .DS_Store

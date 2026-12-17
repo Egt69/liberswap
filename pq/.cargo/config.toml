@@ -1,0 +1,6 @@
+# The local Rust host has no MSVC linker; MinGW-w64 gcc is available.
+[build]
+target = "x86_64-pc-windows-gnu"
+
+[target.x86_64-pc-windows-gnu]
+linker = "rust-lld"

@@ -29,7 +29,7 @@ function collectMessages(e: unknown): string {
     }
     if (typeof cur === 'object') {
       const o = cur as Record<string, unknown>
-      for (const k of ['shortMessage', 'message', 'reason', 'name']) {
+      for (const k of ['shortMessage', 'details', 'message', 'reason', 'name']) {
         const v = o[k]
         if (typeof v === 'string' && v.length > 0) parts.push(v)
       }
@@ -46,6 +46,14 @@ export function humanizeError(e: unknown): string {
   const s = raw.toLowerCase()
   if (s.includes('account is undefined or null'))
     return 'Wallet returned no account. Unlock your wallet, select an account, then try connecting again.'
+  if (s.includes('liber wallet is locked') || s.includes('unlock liber wallet'))
+    return 'Liber Wallet is locked. Unlock it on the Wallet page, then try again.'
+  if (s.includes('not been authorized') || s.includes('unauthorized') || s.includes('from address'))
+    return 'This address is not active in your wallet. Switch to the chosen account in your wallet, or reconnect and pick another address.'
+  if (s.includes('aa21') || s.includes('prefund'))
+    return 'This wallet has no QMS for network gas. Send a small amount of QMS to your wallet address from the QMS faucet, then try again.'
+  if (s.includes('aa13') || s.includes('aa14') || s.includes('aa15'))
+    return 'Smart account deployment failed. Make sure the wallet has QMS for gas, then try again.'
   if (s.includes('connector not found')) return 'No browser wallet found. Install MetaMask first.'
   if (s.includes('providernotfounderror') || s.includes('provider not found'))
     return 'Wallet not detected in this browser. Install Rabby, OKX Wallet, or MetaMask, then refresh.'
@@ -101,7 +109,8 @@ export function humanizeError(e: unknown): string {
     return 'Token transfer failed. Check your balance and allowance, then try again.'
   if (s.includes('chain') && s.includes('not supported'))
     return `Wrong network. Switch your wallet to ${qmsTestnet.name} (chain ID ${qmsTestnet.id}).`
-  const clean = raw.replace(/\s+/g, ' ').trim()
+  const detail = raw.match(/Details:\s*(.+?)(?:\s+Version:|\s+Docs:|$)/i)?.[1]
+  const clean = (detail ?? raw).replace(/\s+/g, ' ').trim()
   if (clean.length > 0) return clean.slice(0, 500)
   return 'Transaction failed. Please try again.'
 }

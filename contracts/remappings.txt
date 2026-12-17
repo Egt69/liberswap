@@ -1,0 +1,5 @@
+@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/
+account-abstraction/=lib/account-abstraction/
+forge-std/=lib/forge-std/src/
+mldsa-solidity/=lib/mldsa-solidity/src/
+pq-verifier-interface/=lib/mldsa-solidity/lib/pq-verifier-interface/src/

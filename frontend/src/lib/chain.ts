@@ -2,6 +2,7 @@ import { createConfig, http } from 'wagmi'
 import { injected } from 'wagmi/connectors'
 import { defineChain } from 'viem'
 import deploymentsJson from '../../../deployments/qms-testnet.json'
+import { liberWalletConnector } from './wallet/connector'
 
 type NetworkDeployment = {
   chainId: number
@@ -66,6 +67,7 @@ export const wagmiConfig = createConfig({
   // explicit, curated set instead so wallets never appear twice.
   multiInjectedProviderDiscovery: false,
   connectors: [
+    liberWalletConnector,
     injected({
       target: {
         id: 'metaMask',

@@ -9,4 +9,12 @@ evm_version = "osaka"
 optimizer = true
 optimizer_runs = 200
 bytecode_hash = "none"
-fs_permissions = [{ access = "read-write", path = "../deployments" }]
+fs_permissions = [
+  { access = "read-write", path = "../deployments" },
+  { access = "read", path = "test/vectors" }
+]
+
+# The ML-DSA verifier needs the IR pipeline to avoid stack-too-deep.
+[profile.pq]
+test = "pq-test"
+via_ir = true

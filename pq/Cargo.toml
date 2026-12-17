@@ -1,0 +1,12 @@
+[package]
+name = "liber-wallet-pq"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ml-dsa = { version = "=0.1.3", default-features = false, features = ["alloc"] }
+wasm-bindgen = "=0.2.130"

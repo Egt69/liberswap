@@ -1,0 +1,38 @@
+# Liber Wallet security notes
+
+Liber Wallet is an **experimental** non-custodial browser wallet for **QMS Testnet**. Tokens have no real value. The code is **unaudited**.
+
+Allowed claim: *"Experimental hybrid post-quantum signature authorization for smart accounts on QMS Testnet."* It is **not** a quantum-safe wallet or a quantum-safe chain. Chain consensus and bundler transactions still use ECDSA.
+
+## What the wallet does
+
+- Creates a 24-word BIP-39 phrase locally. No seed phrase or private key can be imported or pasted into any field.
+- Derives the ECDSA key at `m/44'/60'/0'/0/0` and a separate 32-byte ML-DSA-44 seed with HKDF-SHA256, domain-separated by `liber-wallet/ml-dsa-44/v1`.
+- ML-DSA-44 keys, signing, and verification come from the vetted RustCrypto `ml-dsa` crate compiled to WASM. No cryptography is implemented by hand here.
+- Encrypts the phrase with PBKDF2-SHA256 (310,000 iterations) and AES-256-GCM. Only ciphertext, salt, and nonce are stored in IndexedDB. Nothing secret is written to localStorage, sessionStorage, analytics, or logs.
+- Locks automatically after 5 minutes; the Lock button is always visible when unlocked. Decrypted key bytes live only in one isolated module and are zeroized on lock.
+- Restores only from an encrypted backup file exported by Liber Wallet, using its password.
+
+## Threat model
+
+The main risk is **XSS**. If an attacker can execute script in this origin, they can call the same in-browser APIs the wallet uses and request a signature while the wallet is unlocked. A content-security policy, pinned dependencies, and a lockfile reduce but do not remove this risk. React inline styles currently require `style-src 'unsafe-inline'`; this is a deliberate, documented limitation, not a claim of strict isolation.
+
+Other limits:
+
+- The browser and device are trusted. Malware, extensions, or a compromised OS can read memory or observe the screen.
+- Password strength determines offline brute-force resistance of the backup. A weak password makes the encrypted file attackable if it leaks.
+- The exported backup is encrypted, not secret-free. Anyone with the file and password can restore the wallet.
+- The wagmi connector sends every dapp transaction through the local bundler after an in-page signing prompt. `signMessage`/`signTypedData` return hybrid signatures that relying contracts must verify with ERC-1271, not `ecrecover`.
+- Local self-checks are available from the dev server console with `import('/src/lib/wallet/selftest.ts').then((m) => m.runSelfTests())`. They cover BIP-39/HD vectors, ML-DSA vectors, encryption, packing, and formatting, but they are not an audit.
+- The RustCrypto ML-DSA crate and the Solidity verifier used by the smart account have **not** been independently audited.
+- The ERC-4337 EntryPoint, account, and verifier are experimental on a testnet. The bundler runs locally and is not a production service.
+- Smart-account validation currently costs several million gas and may be rejected by standard bundlers under normal validation limits.
+
+## Repository rules
+
+- No backend, no VPS, no analytics, and no third-party scripts.
+- Secrets never leave the browser.
+- Chain ID 19480 only. RPC and explorer endpoints are public and rate limited.
+- Deployment addresses are added as new keys in `deployments/qms-testnet.json`; existing keys are not overwritten.
+
+Do not put real funds, real seed phrases, or real private keys into this application.

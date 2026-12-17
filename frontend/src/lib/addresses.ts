@@ -14,6 +14,8 @@ export const ADDR = {
   pairWethKusdt: d.pair_weth_kusdt as Address,
   launchFactory: d.launchFactory as Address | undefined,
   testFaucet: d.testFaucet as Address | undefined,
+  entryPointV07: d.entryPointV07 as Address | undefined,
+  hybridFactory: d.hybridAccountFactory as Address | undefined,
 } as const
 
 type StablecoinDeployment = {

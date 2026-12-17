@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { zeroAddress, type Address } from 'viem'
-import { useAccount, useReadContract } from 'wagmi'
+import { useAccount, useBalance, useReadContract } from 'wagmi'
 import { ADDR } from '../lib/addresses'
-import { erc20Abi, faucetAbi } from '../lib/abis'
+import { entryPointAbi, erc20Abi, faucetAbi } from '../lib/abis'
 import { fmtUnits } from '../lib/format'
 import { useTx } from '../lib/useTx'
 import TokenAvatar from '../components/TokenAvatar'
@@ -160,6 +160,25 @@ export default function FaucetPage() {
   const [refreshKey, setRefreshKey] = useState(0)
   const now = useNow()
   const faucet = ADDR.testFaucet as Address | undefined
+  const entryPoint = ADDR.entryPointV07 as Address | undefined
+
+  const nativeBal = useBalance({ address, query: { enabled: !!address } })
+  const depositRead = useReadContract({
+    address: entryPoint ?? zeroAddress,
+    abi: entryPointAbi,
+    functionName: 'balanceOf',
+    args: [address ?? zeroAddress],
+    query: { enabled: !!address && !!entryPoint },
+  } as any)
+  const entryDeposit = entryPoint ? (depositRead.data as bigint | undefined) : 0n
+  const nativeValue = address ? nativeBal.data?.value : undefined
+  const needsGas =
+    isConnected &&
+    !!address &&
+    nativeValue !== undefined &&
+    entryDeposit !== undefined &&
+    entryDeposit === 0n &&
+    nativeValue < 50_000_000_000_000_000n
 
   const nextA = useReadContract({
     address: faucet ?? zeroAddress,
@@ -248,6 +267,14 @@ export default function FaucetPage() {
         </p>
         {!faucet && <div className="alert alert-error">Faucet is not configured in deployments yet.</div>}
         {!isConnected && <div className="alert">Connect your wallet to claim. Tokens go to the connected wallet.</div>}
+        {needsGas && (
+          <div className="alert alert-warn">
+            This wallet needs native QMS to pay the network fee. Send a small amount of QMS (about 0.05 QMS is
+            enough) to <b className="numbers">{address}</b> from the{' '}
+            <a href="https://faucet.testnet.qms.finance" target="_blank" rel="noreferrer">QMS faucet</a>, then try
+            again. Liber Wallet is a smart account, so the fee is paid from its own QMS balance.
+          </div>
+        )}
         <button className="btn btn-primary" disabled={!claimAllReady} onClick={handleClaimAll}>
           <Gift size={16} /> Claim all tokens
         </button>
