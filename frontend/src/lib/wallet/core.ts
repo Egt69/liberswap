@@ -73,6 +73,8 @@ let session: Session | null = null
 let pendingRotation: PendingRotation | null = null
 let pendingMnemonic: string | null = null
 let lockTimer: ReturnType<typeof setTimeout> | null = null
+let lastActivity = 0
+const ACTIVITY_THROTTLE_MS = 15_000
 let pqWorker: Worker | null = null
 let pqRequestId = 0
 const pqPending = new Map<number, { resolve: (value: Uint8Array) => void; reject: (error: Error) => void }>()
@@ -397,9 +399,10 @@ function clearLockTimer(): void {
 
 function startLockTimer(): void {
   clearLockTimer()
-  // Switching tabs must not lock the wallet. Browsers throttle timers in
-  // hidden tabs, so the countdown only runs while the page is visible and
-  // restarts when the user comes back.
+  lastActivity = Date.now()
+  // The lock setting is an idle timeout, not a deadline from unlock. Browsers
+  // throttle timers in hidden tabs, so pause the countdown while hidden and
+  // restart it with a full interval when the page becomes visible again.
   if (typeof document !== 'undefined' && document.hidden) return
   lockTimer = setTimeout(() => lock(), lockMs)
 }
@@ -408,12 +411,25 @@ function touch(): void {
   if (session) startLockTimer()
 }
 
+/** Reset the idle countdown when the user is actively using the page. */
+function noteActivity(): void {
+  if (!session) return
+  if (Date.now() - lastActivity < ACTIVITY_THROTTLE_MS) return
+  touch()
+}
+
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (!session) return
     if (document.hidden) clearLockTimer()
     else startLockTimer()
   })
+}
+
+if (typeof window !== 'undefined') {
+  for (const event of ['pointerdown', 'keydown', 'wheel', 'focus'] as const) {
+    window.addEventListener(event, noteActivity, { passive: true })
+  }
 }
 
 export type PublicWalletState = {
@@ -715,6 +731,20 @@ export async function revealMnemonic(password: string): Promise<string> {
   const payload = await readPayload(session.walletId)
   if (!payload) throw new Error('No wallet found on this device.')
   return decryptMnemonic(payload, password)
+}
+
+/** Verify the local password without exposing the recovery phrase. */
+export async function verifyPassword(password: string): Promise<boolean> {
+  touch()
+  if (!session) throw new Error('Wallet is locked.')
+  const payload = await readPayload(session.walletId)
+  if (!payload) throw new Error('No wallet found on this device.')
+  try {
+    await decryptMnemonic(payload, password)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Consumed directly into a DOM node by the creation screen; never stored in React state. */

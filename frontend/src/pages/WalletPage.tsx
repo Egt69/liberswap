@@ -53,8 +53,12 @@ export default function WalletPage({ theme, onToggleTheme }: { theme: 'dark' | '
       }
     })
     void core.hasStoredWallet().then((hasWallet) => {
-      setStep(hasWallet ? 'locked' : 'create')
-      setState(core.getState())
+      const next = core.getState()
+      setState(next)
+      // Navigating back to this page must not show the unlock form while the
+      // wallet is still unlocked in memory.
+      if (!next.locked) setStep(core.keepPendingMnemonic() ? 'show' : 'ready')
+      else setStep(hasWallet ? 'locked' : 'create')
     })
     return unsubscribe
   }, [])

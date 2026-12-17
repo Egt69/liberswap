@@ -5,6 +5,7 @@ import { useAccount, useConfig, useConnect, useDisconnect, useSwitchChain } from
 import { Check, ChevronsUpDown, LogOut, Wallet, X } from 'lucide-react'
 import { qmsTestnet } from '../lib/chain'
 import { chooseLiberAccount, liberAccountLabels } from '../lib/wallet/connector'
+import { requestPassword } from '../lib/wallet/passwordGate'
 import { humanizeError } from '../lib/useTx'
 import { useToast } from '../lib/toast'
 import { shortAddr } from '../lib/format'
@@ -23,6 +24,7 @@ export default function ConnectButton() {
     accounts: readonly string[]
     isLiber: boolean
   } | null>(null)
+  const [connectError, setConnectError] = useState('')
   const promptedAccountRef = useRef<string | null>(null)
   const prevConnectedRef = useRef(isConnected)
 
@@ -86,6 +88,19 @@ export default function ConnectButton() {
   }
 
   const visibleConnectors = connectors.filter((c) => c.id === 'liberWallet')
+
+  async function startConnect(c: (typeof connectors)[number]) {
+    reset()
+    setConnectError('')
+    // Connecting exposes signing authority to this site, so confirm the
+    // local password before handing the connector an account.
+    if (!(await requestPassword())) {
+      setConnectError('Password check cancelled. Nothing was connected.')
+      return
+    }
+    connect({ connector: c })
+    setOpen(false)
+  }
 
   if (isConnected && address) {
     return (
@@ -181,7 +196,9 @@ export default function ConnectButton() {
       >
         <Wallet size={16} /> {isPending ? 'Connecting...' : 'Connect Wallet'}
       </button>
-      {error && !open && <span className="error-text">{humanizeError(error)}</span>}
+      {(error || connectError) && !open && (
+        <span className="error-text">{connectError || humanizeError(error)}</span>
+      )}
 
       {open && createPortal(
         <div className="wallet-modal-backdrop" onClick={() => setOpen(false)} role="presentation">
@@ -209,10 +226,7 @@ export default function ConnectButton() {
                     key={c.id}
                     className="wallet-option wallet-option-row"
                     disabled={isPending}
-                    onClick={() => {
-                      connect({ connector: c })
-                      setOpen(false)
-                    }}
+                    onClick={() => void startConnect(c)}
                   >
                     {rawIcon ? (
                       <img
@@ -240,7 +254,11 @@ export default function ConnectButton() {
             <p className="muted small" style={{ textAlign: 'center', margin: '12px 0 0' }}>
               No wallet yet? <Link to="/wallet" onClick={() => setOpen(false)}>Create or unlock one</Link> on the Wallet page.
             </p>
-            {error && <div className="error-text" style={{ marginTop: 10 }}>{humanizeError(error)}</div>}
+            {(error || connectError) && (
+              <div className="error-text" style={{ marginTop: 10 }}>
+                {connectError || humanizeError(error)}
+              </div>
+            )}
           </div>
         </div>,
         document.body,

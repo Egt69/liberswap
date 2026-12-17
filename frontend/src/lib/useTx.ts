@@ -45,6 +45,10 @@ function collectMessages(e: unknown): string {
 export function humanizeError(e: unknown): string {
   const raw = collectMessages(e)
   const s = raw.toLowerCase()
+  if (s.includes('password verification cancelled'))
+    return 'Password check cancelled. Nothing was sent.'
+  if (s.includes('incorrect password') || s.includes('could not verify the password'))
+    return 'Incorrect password. Unlock Liber Wallet and try again.'
   if (s.includes('account is undefined or null'))
     return 'Wallet returned no account. Unlock your wallet, select an account, then try connecting again.'
   if (s.includes('liber wallet is locked') || s.includes('wallet is locked') || s.includes('unlock liber wallet'))

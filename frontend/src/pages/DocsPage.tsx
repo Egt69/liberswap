@@ -417,6 +417,8 @@ export default function DocsPage() {
           <h2>Troubleshooting</h2>
           <ul className="doc-list">
             <li><b>Wallet not detected.</b> Liber Wallet is created in the Wallet tab. Open it, unlock or import a 24-word recovery phrase, refresh, then click Connect Wallet.</li>
+            <li><b>Password prompt.</b> Liber Wallet asks for your local password when connecting and before every transaction. The password never leaves this browser.</li>
+            <li><b>Auto-lock.</b> The lock setting is an idle timeout. It pauses while the tab is hidden and resets when you use the page.</li>
             <li><b>Connect shows another address.</b> Reload the page. Older browser-wallet connections are no longer restored or auto-connected.</li>
             <li><b>Wrong network.</b> Liber Wallet only uses QMS Testnet (chain ID 19480). Other networks are not supported.</li>
             <li><b>Transaction pending.</b> Block times are probabilistic. Wait for the receipt instead of resending and check the hash on QMSScan.</li>

@@ -16,6 +16,7 @@ import DisclaimerPage from './pages/DisclaimerPage'
 import NotFoundPage from './pages/NotFoundPage'
 import WalletPage from './pages/WalletPage'
 import SigningPrompt from './components/wallet/SigningPrompt'
+import PasswordPrompt from './components/wallet/PasswordPrompt'
 import { CHAIN_ID } from './lib/chain'
 
 const NAV = [
@@ -138,6 +139,7 @@ export default function App() {
 
       <SiteFooter />
       <SigningPrompt />
+      <PasswordPrompt />
     </div>
   )
 }

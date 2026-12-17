@@ -11,6 +11,7 @@ import {
 } from 'viem'
 import { getUserOperationReceipt, sendUserOperation, waitForReceipt } from '../bundler'
 import { signEcdsaDigest, signMlDigest } from './core'
+import { requestPassword } from './passwordGate'
 
 const entryPointAbi = parseAbi([
   'function getNonce(address sender, uint192 key) view returns (uint256)',
@@ -150,6 +151,9 @@ async function estimateInnerCallGas(
 }
 
 export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash: string; op: PackedUserOperation }> {
+  // Every signing path goes through here. Require the local password before
+  // touching chain state or building a signature.
+  if (!(await requestPassword())) throw new Error('Password verification cancelled. Transaction not sent.')
   const { client, account, entryPoint } = args
   const nonce = await client.readContract({
     address: entryPoint,
