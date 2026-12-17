@@ -35,8 +35,6 @@ function SiteFooter() {
       <span className="footer-links">
         <Link to="/docs">Docs</Link>
         <span aria-hidden="true">·</span>
-        <a href="https://github.com/Egt69/liberswap" target="_blank" rel="noreferrer">GitHub</a>
-        <span aria-hidden="true">·</span>
         <Link to="/disclaimer">Disclaimer</Link>
       </span>
     </footer>
