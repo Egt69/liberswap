@@ -83,6 +83,18 @@ chain, the code is **unaudited**, and chain/bundler transactions still use ECDSA
   a small QMS balance to submit; the smart account repays it in the same transaction.
   Older Alto notes are in [`BUNDLER.md`](BUNDLER.md).
 
+### Deploy (no local machine needed)
+
+The frontend is a static Vite build and no bundler process is required. Push to
+GitHub and import `Egt69/liberswap` in Vercel. `vercel.json` already sets the
+install command, build command and `frontend/dist` output directory. Open the
+Vercel URL, create or import a wallet, fund the smart account plus a little QMS
+on the owner address shown under Wallet, and transact. Nothing has to run on
+your computer.
+
+`localhost:5173` is only for development. It is not required for using the
+deployed app.
+
 ### Try locally
 
 Start the Vite dev server:
