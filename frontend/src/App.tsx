@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowLeftRight, Droplets, Gift, Landmark, Moon, Rocket, Sun, TrendingUp } from 'lucide-react'
+import { ArrowLeftRight, Droplets, Gift, Landmark, Moon, Rocket, Sun, TrendingUp, Wallet } from 'lucide-react'
 import ConnectButton from './components/ConnectButton'
 import HomePage from './pages/HomePage'
 import DexPage from './pages/DexPage'
@@ -14,10 +14,13 @@ import BrandLogo from './components/BrandLogo'
 import DocsPage from './pages/DocsPage'
 import DisclaimerPage from './pages/DisclaimerPage'
 import NotFoundPage from './pages/NotFoundPage'
-
+import WalletPage from './pages/WalletPage'
+import SigningPrompt from './components/wallet/SigningPrompt'
+import PasswordPrompt from './components/wallet/PasswordPrompt'
 import { CHAIN_ID } from './lib/chain'
 
 const NAV = [
+  { to: '/wallet', label: 'Wallet', icon: Wallet },
   { to: '/dex', label: 'Swap', icon: ArrowLeftRight },
   { to: '/liquidity', label: 'Liquidity', icon: Droplets },
   { to: '/market', label: 'Market', icon: TrendingUp },
@@ -104,6 +107,7 @@ export default function App() {
         <div key={location.pathname} className="page-transition">
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/wallet" element={<WalletPage theme={theme} onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />} />
             <Route path="/dex" element={<DexPage />} />
             <Route path="/liquidity" element={<LiquidityPage />} />
             <Route path="/market" element={<MarketPage />} />
@@ -134,6 +138,8 @@ export default function App() {
       </nav>
 
       <SiteFooter />
+      <SigningPrompt />
+      <PasswordPrompt />
     </div>
   )
 }

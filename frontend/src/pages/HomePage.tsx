@@ -7,7 +7,6 @@ import {
   Droplets,
   Landmark,
   LineChart,
-  Wallet,
 } from 'lucide-react'
 import { CHAIN_ID, EXPLORER_URL, RPC_URL } from '../lib/chain'
 import { LEGACY_PAIRS, LEGACY_STABLES } from '../lib/addresses'
@@ -193,14 +192,6 @@ export default function HomePage() {
             </span>
           </Link>
         ))}
-        <div className="module-card module-card-soon" aria-label="Liber Wallet coming soon">
-          <span className="module-icon">
-            <Wallet size={17} />
-          </span>
-          <h2>Liber Wallet</h2>
-          <p>Experimental hybrid smart-account wallet.</p>
-          <span className="module-link"><span className="badge badge-warn">Soon</span></span>
-        </div>
       </section>
     </>
   )

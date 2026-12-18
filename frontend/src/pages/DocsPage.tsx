@@ -416,11 +416,12 @@ export default function DocsPage() {
         <section id="troubleshooting" className="card doc-section">
           <h2>Troubleshooting</h2>
           <ul className="doc-list">
-            <li><b>Wallet not detected.</b> Install or enable MetaMask, Rabby, or OKX Wallet in your browser, refresh the page, then click Connect Wallet.</li>
-            <li><b>No local setup.</b> All transactions go directly to the QMS RPC from your browser wallet. There is no bundler and nothing to run on your computer.</li>
-            <li><b>Wallet asks to sign.</b> Confirm the transaction in the extension. LiberSwap never asks for a seed phrase or password.</li>
-            <li><b>Connect shows another address.</b> Choose the account inside your browser wallet, then click Connect Wallet again.</li>
-            <li><b>Wrong network.</b> Switch the wallet to QMS Testnet (chain ID 19480). Liberswap does not support other networks.</li>
+            <li><b>Wallet not detected.</b> Liber Wallet is created in the Wallet tab. Open it, unlock or import a 24-word recovery phrase, refresh, then click Connect Wallet.</li>
+            <li><b>No local bundler.</b> Signed UserOperations are sent as a handleOps transaction through the QMS RPC. The wallet owner address needs a small QMS balance to submit it; the smart account repays that cost.</li>
+            <li><b>Password prompt.</b> Liber Wallet asks for your local password when connecting and before every transaction. The password never leaves this browser.</li>
+            <li><b>Auto-lock.</b> The lock setting is an idle timeout. It pauses while the tab is hidden and resets when you use the page.</li>
+            <li><b>Connect shows another address.</b> Reload the page. Older browser-wallet connections are no longer restored or auto-connected.</li>
+            <li><b>Wrong network.</b> Liber Wallet only uses QMS Testnet (chain ID 19480). Other networks are not supported.</li>
             <li><b>Transaction pending.</b> Block times are probabilistic. Wait for the receipt instead of resending and check the hash on QMSScan.</li>
             <li><b>Token missing.</b> Paste any ERC-20 address in Swap under Advanced settings. A pool must exist for the pair to trade.</li>
             <li><b>Balance not deducted after approve.</b> Approval only grants allowance; funds move when the swap or launch confirms.</li>

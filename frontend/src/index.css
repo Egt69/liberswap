@@ -297,8 +297,6 @@ html.light .brand-logo-wrap .logo-for-light { display: block; }
   transition: border-color 150ms ease, background 150ms ease;
 }
 .module-card:hover { border-color: var(--line-strong); background: var(--panel-2); color: var(--fg); }
-.module-card-soon { opacity: 0.62; cursor: default; }
-.module-card-soon:hover { border-color: var(--line); background: var(--panel); }
 .module-icon {
   width: 32px; height: 32px; margin-bottom: 2px;
   display: grid; place-items: center; border-radius: 8px;

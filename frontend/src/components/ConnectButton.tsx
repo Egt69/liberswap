@@ -1,36 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { useAccount, useConfig, useConnect, useDisconnect, useSwitchChain } from 'wagmi'
 import { Check, ChevronsUpDown, LogOut, Wallet, X } from 'lucide-react'
 import { qmsTestnet } from '../lib/chain'
+import { chooseLiberAccount, liberAccountLabels } from '../lib/wallet/connector'
+import { requestPassword } from '../lib/wallet/passwordGate'
 import { humanizeError } from '../lib/useTx'
 import { useToast } from '../lib/toast'
 import { shortAddr } from '../lib/format'
-
-function detectInstalled(): Record<string, boolean> {
-  if (typeof window === 'undefined') return {}
-  const w = window as any
-  const eth = w.ethereum
-  const candidates: any[] = [
-    eth,
-    ...(Array.isArray(eth?.providers) ? eth.providers : []),
-    w.rabby?.ethereum,
-    w.okxwallet?.ethereum,
-  ].filter(Boolean)
-  return {
-    metaMask: candidates.some((p) => p?.isMetaMask && !p?.isRabby && !p?.isOKXWallet && !p?.isOkxWallet && !p?.isBraveWallet),
-    rabby: candidates.some((p) => p?.isRabby),
-    okxWallet: candidates.some((p) => p?.isOKXWallet || p?.isOkxWallet),
-    injected: candidates.length > 0,
-  }
-}
-
-function walletBadge(id: string): { letter: string; className: string; sub: string } {
-  if (id === 'metaMask') return { letter: 'M', className: 'wallet-letter-amber', sub: 'Browser extension & mobile' }
-  if (id === 'rabby') return { letter: 'R', className: 'wallet-letter-purple', sub: 'Multi-chain security extension' }
-  if (id === 'okxWallet') return { letter: 'O', className: 'wallet-letter-slate', sub: 'Multi-chain wallet extension' }
-  return { letter: 'W', className: 'wallet-letter-purple', sub: 'Browser wallet' }
-}
 
 export default function ConnectButton() {
   const config = useConfig()
@@ -44,7 +22,9 @@ export default function ConnectButton() {
     uid: string
     name: string
     accounts: readonly string[]
+    isLiber: boolean
   } | null>(null)
+  const [connectError, setConnectError] = useState('')
   const promptedAccountRef = useRef<string | null>(null)
   const prevConnectedRef = useRef(isConnected)
 
@@ -55,7 +35,8 @@ export default function ConnectButton() {
     prevConnectedRef.current = isConnected
   }, [isConnected, connector?.name, toast])
 
-  // Some wallets authorize several addresses at once. Ask which one to use.
+  // Liber Wallet can expose several addresses. Ask which one to use instead
+  // of silently taking the first one.
   useEffect(() => {
     if (!isConnected || !connector || !addresses || addresses.length <= 1) {
       if (!isConnected) {
@@ -69,7 +50,12 @@ export default function ConnectButton() {
     const key = `${uid}:${[...addresses].map((item) => item.toLowerCase()).sort().join(',')}`
     if (promptedAccountRef.current === key) return
     promptedAccountRef.current = key
-    setAccountPicker({ uid, name: connector.name ?? 'Wallet', accounts: [...addresses] })
+    setAccountPicker({
+      uid,
+      name: connector.name ?? 'Wallet',
+      accounts: [...addresses],
+      isLiber: connector.id === 'liberWallet',
+    })
   }, [addresses, connector, isConnected])
 
   function setFirstAccount(uid: string, account: string) {
@@ -86,13 +72,35 @@ export default function ConnectButton() {
     })
   }
 
-  function selectAccount(account: string) {
+  async function selectAccount(account: string) {
     if (!accountPicker) return
-    setFirstAccount(accountPicker.uid, account)
+    const { uid } = accountPicker
+    if (accountPicker.isLiber) {
+      try {
+        await chooseLiberAccount(account)
+      } catch (cause) {
+        toast.push(cause instanceof Error ? cause.message : 'Could not select that address.')
+        return
+      }
+    }
+    setFirstAccount(uid, account)
     setAccountPicker(null)
   }
 
-  const installed = detectInstalled()
+  const visibleConnectors = connectors.filter((c) => c.id === 'liberWallet')
+
+  async function startConnect(c: (typeof connectors)[number]) {
+    reset()
+    setConnectError('')
+    // Connecting exposes signing authority to this site, so confirm the
+    // local password before handing the connector an account.
+    if (!(await requestPassword())) {
+      setConnectError('Password check cancelled. Nothing was connected.')
+      return
+    }
+    connect({ connector: c })
+    setOpen(false)
+  }
 
   if (isConnected && address) {
     return (
@@ -107,13 +115,12 @@ export default function ConnectButton() {
               className="btn btn-ghost icon-btn"
               aria-label="Change address"
               title="Change address"
-              onClick={() =>
-                setAccountPicker({
-                  uid: (connector as unknown as { uid?: string }).uid ?? '',
-                  name: connector?.name ?? 'Wallet',
-                  accounts: [...addresses],
-                })
-              }
+              onClick={() => setAccountPicker({
+                uid: (connector as unknown as { uid?: string }).uid ?? 'liberWallet',
+                name: connector?.name ?? 'Wallet',
+                accounts: [...addresses],
+                isLiber: connector?.id === 'liberWallet',
+              })}
             >
               <ChevronsUpDown size={14} />
             </button>
@@ -143,17 +150,22 @@ export default function ConnectButton() {
                   </div>
                 </div>
               </div>
-              {accountPicker.accounts.map((item, index) => (
-                <button key={item} className="wallet-option-row" onClick={() => selectAccount(item)}>
-                  <span className="wallet-letter wallet-letter-purple">{index + 1}</span>
-                  <span className="grow" style={{ minWidth: 0, textAlign: 'left' }}>
-                    <span style={{ display: 'block', fontWeight: 750 }}>{shortAddr(item)}</span>
-                    <span className="muted small numbers" style={{ display: 'block', overflowWrap: 'anywhere' }}>
-                      {item}
+              {accountPicker.accounts.map((item, index) => {
+                const label = accountPicker.isLiber ? liberAccountLabels()[item.toLowerCase()] : undefined
+                return (
+                  <button key={item} className="wallet-option-row" onClick={() => void selectAccount(item)}>
+                    <span className="wallet-letter wallet-letter-purple">{index + 1}</span>
+                    <span className="grow" style={{ minWidth: 0, textAlign: 'left' }}>
+                      <span style={{ display: 'block', fontWeight: 750 }}>
+                        {label ? `${label} · ${shortAddr(item)}` : shortAddr(item)}
+                      </span>
+                      <span className="muted small numbers" style={{ display: 'block', overflowWrap: 'anywhere' }}>
+                        {item}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              ))}
+                  </button>
+                )
+              })}
               <button
                 className="btn btn-ghost full"
                 onClick={() => {
@@ -184,7 +196,9 @@ export default function ConnectButton() {
       >
         <Wallet size={16} /> {isPending ? 'Connecting...' : 'Connect Wallet'}
       </button>
-      {error && !open && <span className="error-text">{humanizeError(error)}</span>}
+      {(error || connectError) && !open && (
+        <span className="error-text">{connectError || humanizeError(error)}</span>
+      )}
 
       {open && createPortal(
         <div className="wallet-modal-backdrop" onClick={() => setOpen(false)} role="presentation">
@@ -196,8 +210,8 @@ export default function ConnectButton() {
           >
             <div className="wallet-modal-head">
               <div>
-                <div className="modal-title">Connect a wallet</div>
-                <div className="muted small">Choose a browser wallet to use LiberSwap</div>
+                <div className="modal-title">Connect Liber Wallet</div>
+                <div className="muted small">Use the smart-account wallet created in this browser</div>
               </div>
               <button className="btn btn-ghost icon-btn" aria-label="Close wallet picker" onClick={() => setOpen(false)}>
                 <X size={18} />
@@ -205,43 +219,46 @@ export default function ConnectButton() {
             </div>
 
             <div>
-              {connectors.map((c) => {
-                const detected = c.id === 'injected' ? Boolean(installed.injected) : Boolean(installed[c.id])
-                const meta = walletBadge(c.id)
+              {visibleConnectors.map((c) => {
                 const rawIcon = (c as any).icon as string | undefined
                 return (
                   <button
                     key={c.id}
                     className="wallet-option wallet-option-row"
-                    disabled={!detected || isPending}
-                    onClick={() => {
-                      connect({ connector: c })
-                      setOpen(false)
-                    }}
+                    disabled={isPending}
+                    onClick={() => void startConnect(c)}
                   >
                     {rawIcon ? (
-                      <img src={rawIcon} alt="" width={38} height={38} style={{ objectFit: 'contain', borderRadius: 12 }} />
+                      <img
+                        src={rawIcon}
+                        alt=""
+                        width={104}
+                        height={38}
+                        style={{ objectFit: 'contain' }}
+                      />
                     ) : (
-                      <span className={`wallet-letter ${meta.className}`}>{meta.letter}</span>
+                      <span className="wallet-letter wallet-letter-purple">L</span>
                     )}
                     <span className="grow" style={{ textAlign: 'left' }}>
                       <span style={{ display: 'block', fontWeight: 750 }}>{c.name}</span>
-                      <span className="muted small" style={{ display: 'block' }}>{meta.sub}</span>
+                      <span className="muted small" style={{ display: 'block' }}>
+                        Experimental hybrid smart account
+                      </span>
                     </span>
-                    {detected ? (
-                      <span className="badge badge-ok"><Check size={12} /> Detected</span>
-                    ) : (
-                      <span className="badge">Not detected</span>
-                    )}
+                    <span className="badge badge-ok"><Check size={12} /> Detected</span>
                   </button>
                 )
               })}
             </div>
 
             <p className="muted small" style={{ textAlign: 'center', margin: '12px 0 0' }}>
-              No extension? Install Rabby, OKX Wallet, or MetaMask. No local setup is needed.
+              No wallet yet? <Link to="/wallet" onClick={() => setOpen(false)}>Create or unlock one</Link> on the Wallet page.
             </p>
-            {error && <div className="error-text" style={{ marginTop: 10 }}>{humanizeError(error)}</div>}
+            {(error || connectError) && (
+              <div className="error-text" style={{ marginTop: 10 }}>
+                {connectError || humanizeError(error)}
+              </div>
+            )}
           </div>
         </div>,
         document.body,
