@@ -8,7 +8,7 @@ Allowed claim: *"Experimental hybrid post-quantum signature authorization for sm
 
 - Creates a 24-word BIP-39 phrase locally. A wallet can also be restored by pasting or typing its 24-word recovery phrase and setting a new local password. No private key can be imported or pasted.
 - Derives the ECDSA key at `m/44'/60'/0'/0/0` and a separate 32-byte ML-DSA-44 seed with HKDF-SHA256, domain-separated by `liber-wallet/ml-dsa-44/v1`.
-- ML-DSA-44 keys, signing, and verification come from the vetted RustCrypto `ml-dsa` crate compiled to WASM. No cryptography is implemented by hand here.
+- ML-DSA-44 is the NIST FIPS 204 (final) Category 2 parameter set. Keys, signing, and verification come from the vetted RustCrypto `ml-dsa` crate compiled to WASM. No cryptography is implemented by hand here.
 - Encrypts the phrase with PBKDF2-SHA256 (310,000 iterations) and AES-256-GCM. Only ciphertext, salt, and nonce are stored in IndexedDB. Nothing secret is written to localStorage, sessionStorage, analytics, or logs.
 - Locks automatically after 5 minutes; the Lock button is always visible when unlocked. Decrypted key bytes live only in one isolated module and are zeroized on lock.
 - Restores from the 24-word recovery phrase; the phrase is encrypted in IndexedDB with the new local password.

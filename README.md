@@ -44,8 +44,9 @@ write the new addresses back to the deployment file.
 
 Liber Wallet is a built-in, non-custodial smart-account wallet for QMS Testnet.
 It uses ERC-4337 v0.7 with experimental hybrid ECDSA + ML-DSA-44 authorization.
-It is the **only** connector in the app; browser extensions are hidden so they
-cannot conflict with it.
+**ML-DSA-44 is the NIST FIPS 204 (final) parameter set at Category 2**, using a
+32-byte seed, 1,312-byte public key, and 2,420-byte signature. It is the **only**
+connector in the app; browser extensions are hidden so they cannot conflict with it.
 
 Allowed claim: *"Experimental hybrid post-quantum signature authorization for
 smart accounts on QMS Testnet."* Liber Wallet is **not** a quantum-safe wallet or
@@ -91,8 +92,9 @@ creates another owner/smart-account pair.
 4. The owner EOA signs a normal transaction:
    `entryPoint.handleOps([userOp], owner)` and sends it to the QMS RPC. This is
    why the owner needs a little QMS and appears as the sender on the explorer.
-5. `HybridAccount.validateUserOp` verifies ECDSA + ML-DSA-44. The smart account
-   pays `missingAccountFunds` from its own QMS balance to the EntryPoint.
+5. `HybridAccount.validateUserOp` verifies ECDSA + ML-DSA-44 (FIPS 204). The
+   smart account pays `missingAccountFunds` from its own QMS balance to the
+   EntryPoint.
 6. EntryPoint executes the call through the smart account, pays the owner back
    from the prefund, and the app waits for the chain receipt. The explorer link
    uses the real transaction hash.

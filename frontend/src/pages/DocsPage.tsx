@@ -232,6 +232,13 @@ export default function DocsPage() {
             not a quantum-safe wallet or chain, the code is unaudited, and the submitted chain transaction is still
             signed by an ECDSA account.
           </p>
+          <p>
+            The post-quantum scheme is <b>ML-DSA-44</b> (Module-Lattice Digital Signature Algorithm), standardized by
+            NIST in <a href="https://csrc.nist.gov/pubs/fips/204/final" target="_blank" rel="noreferrer">FIPS 204</a>{' '}
+            (final). ML-DSA-44 is the Category 2 parameter set (about 128-bit security). It uses a 32-byte seed, a
+            1,312-byte public key, and a 2,420-byte signature. The browser implementation uses the RustCrypto{' '}
+            <code>ml-dsa</code> crate compiled to WASM; the on-chain verifier accepts the same encoding.
+          </p>
           <ul className="doc-list">
             <li>
               <b>One phrase, two addresses.</b> A 24-word recovery phrase produces one seed. The ECDSA key at{' '}
@@ -243,8 +250,8 @@ export default function DocsPage() {
             </li>
             <li>
               <b>Hybrid signature.</b> A UserOperation is valid only when both an ECDSA signature and an ML-DSA-44
-              signature match the <code>userOpHash</code>. ML-DSA-44 is compiled to WASM in a Web Worker; the on-chain
-              verifier is <code>skalenetwork/mldsa-solidity</code>. Contracts that need ERC-1271 use{' '}
+              (FIPS 204) signature match the <code>userOpHash</code>. The FIPS 204 signing runs in a Web Worker through
+              WASM; the on-chain verifier is <code>skalenetwork/mldsa-solidity</code>. Contracts that need ERC-1271 use{' '}
               <code>isValidSignature</code>, not <code>ecrecover</code>.
             </li>
             <li>
