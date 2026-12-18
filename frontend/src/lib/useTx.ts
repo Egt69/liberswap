@@ -68,9 +68,10 @@ export function humanizeError(e: unknown): string {
   if (s.includes('invalid userop signature'))
     return 'The hybrid signature was rejected. Unlock Liber Wallet again and retry.'
   if (s.includes('gas limits exceed the max gas per userop'))
-    return 'This transaction needs more gas than the bundler allows. Try a smaller amount or a simpler call.'
-  if (s.includes('preverificationgas'))
-    return 'The bundler rejected the gas overhead of this transaction. Please try again.'
+    return 'This transaction needs more gas than allowed. Try a smaller amount or a simpler call.'
+  // Do not match ABI parameter names here. Viem includes the full function
+  // signature (which contains `preVerificationGas`) in wrapped errors, so a
+  // broad match would hide the real failure with a misleading bundler message.
   if (s.includes('insufficient allowance') || s.includes('transfer amount exceeds allowance'))
     return 'Allowance is too low. Click Approve first, then try again.'
   if (s.includes('user rejected') || s.includes('rejected the request') || s.includes('denied'))
