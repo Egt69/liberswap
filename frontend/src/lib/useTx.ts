@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { encodeFunctionData, type Abi, type Address } from 'viem'
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi'
 import { qmsTestnet } from './chain'
-import { waitForReceipt } from './bundler'
+import { OFFLINE_MESSAGE, waitForReceipt } from './bundler'
 
 export type TxStatus = 'idle' | 'preparing' | 'signing' | 'pending' | 'success' | 'error'
 
@@ -45,6 +45,7 @@ function collectMessages(e: unknown): string {
 export function humanizeError(e: unknown): string {
   const raw = collectMessages(e)
   const s = raw.toLowerCase()
+  if (raw.includes(OFFLINE_MESSAGE)) return OFFLINE_MESSAGE
   if (s.includes('password verification cancelled'))
     return 'Password check cancelled. Nothing was sent.'
   if (s.includes('incorrect password') || s.includes('could not verify the password'))
@@ -81,7 +82,10 @@ export function humanizeError(e: unknown): string {
   if (s.includes('insufficient_output_amount') || s.includes('insufficient output amount'))
     return 'Swap output is below your minimum. Price moved. Raise slippage slightly or use a smaller amount.'
   if (s.includes('insufficient input amount')) return 'Swap input is too small for this pool.'
-  if (s.includes('expired') || s.includes('deadline'))
+  // Viem wraps contract errors with the full function signature, which
+  // contains a `deadline` parameter name. Matching that word would mask the
+  // real failure (for example an offline bundler) as a deadline problem.
+  if (s.includes('uniswapv2router: expired') || s.includes('expired') || s.includes('deadline exceeded'))
     return 'Transaction deadline passed. Please submit again.'
   if (s.includes('uniswapv2: k'))
     return 'Swap rejected by the pool curve (K). Price moved. Try again with higher slippage.'
