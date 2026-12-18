@@ -99,6 +99,7 @@ const SECTIONS = [
   { id: 'network', label: 'Network' },
   { id: 'official-docs', label: 'Official docs' },
   { id: 'evm', label: 'EVM compatibility' },
+  { id: 'liber-wallet', label: 'Liber Wallet' },
   { id: 'fees', label: 'Fees and finality' },
   { id: 'swap', label: 'Swap and liquidity' },
   { id: 'stablecoin', label: 'LiberUSD stablecoin' },
@@ -209,12 +210,59 @@ export default function DocsPage() {
               active. Compile for <code>prague</code>, <code>osaka</code>, or <code>cancun</code>.
             </li>
             <li>
-              <b>Accounts.</b> Standard Ethereum signatures. Post-quantum account options are not part of the current
-              release.
+              <b>Accounts.</b> Standard Ethereum signatures are used by the chain. Liber Wallet adds an experimental
+              hybrid ECDSA + ML-DSA-44 rule for smart accounts; see <a href="#liber-wallet">Liber Wallet</a>.
             </li>
             <li>
               <b>RPC namespaces.</b> The public endpoint serves <code>eth</code>, <code>net</code>, and <code>web3</code>.
               <code>debug</code> and <code>trace</code> are not available.
+            </li>
+          </ul>
+        </section>
+
+        <section id="liber-wallet" className="card doc-section">
+          <h2>Liber Wallet</h2>
+          <p>
+            Liber Wallet is the built-in smart-account wallet. It is the only connector shown in the picker; browser
+            extensions are hidden so they cannot conflict with it.
+          </p>
+          <p>
+            <b>Allowed claim:</b>{' '}
+            <i>Experimental hybrid post-quantum signature authorization for smart accounts on QMS Testnet.</i> It is
+            not a quantum-safe wallet or chain, the code is unaudited, and the submitted chain transaction is still
+            signed by an ECDSA account.
+          </p>
+          <ul className="doc-list">
+            <li>
+              <b>One phrase, two addresses.</b> A 24-word recovery phrase produces one seed. The ECDSA key at{' '}
+              <code>m/44'/60'/0'/0/index</code> gives the <b>owner address</b>. An ML-DSA-44 key is derived from the
+              same seed with HKDF-SHA256 and the label <code>liber-wallet/ml-dsa-44/v1</code>. The owner address plus
+              the ML public key produce the <b>smart account address</b> through the HybridAccountFactory. The smart
+              account has no private key; the owner has its ECDSA key. Importing the same phrase restores both
+              addresses exactly.
+            </li>
+            <li>
+              <b>Hybrid signature.</b> A UserOperation is valid only when both an ECDSA signature and an ML-DSA-44
+              signature match the <code>userOpHash</code>. ML-DSA-44 is compiled to WASM in a Web Worker; the on-chain
+              verifier is <code>skalenetwork/mldsa-solidity</code>. Contracts that need ERC-1271 use{' '}
+              <code>isValidSignature</code>, not <code>ecrecover</code>.
+            </li>
+            <li>
+              <b>No bundler or server.</b> The signed UserOperation is submitted as{' '}
+              <code>entryPoint.handleOps([op], owner)</code> through the QMS RPC. The owner pays the transaction gas up
+              front; the smart account repays it from its EntryPoint prefund in the same transaction. Fund the smart
+              account with QMS for the actual cost and the owner address with a small float (about 0.05 QMS) for
+              submitting. The owner appears as the sender on QMSScan.
+            </li>
+            <li>
+              <b>Password and auto-lock.</b> The phrase is encrypted with PBKDF2-SHA256 (310,000 iterations) and
+              AES-256-GCM in IndexedDB. Nothing secret is written to localStorage, logs, or analytics. The password is
+              checked locally when connecting and before every transaction. Auto-lock is an idle timeout (1–60
+              minutes), paused while the tab is hidden and reset when the page is used.
+            </li>
+            <li>
+              <b>Activity.</b> The wallet list combines ERC-20 transfers involving the smart account and the{' '}
+              <code>handleOps</code> transactions sent by the owner address, so swaps appear in history.
             </li>
           </ul>
         </section>
@@ -417,10 +465,11 @@ export default function DocsPage() {
           <h2>Troubleshooting</h2>
           <ul className="doc-list">
             <li><b>Wallet not detected.</b> Liber Wallet is created in the Wallet tab. Open it, unlock or import a 24-word recovery phrase, refresh, then click Connect Wallet.</li>
-            <li><b>No local bundler.</b> Signed UserOperations are sent as a handleOps transaction through the QMS RPC. The wallet owner address needs a small QMS balance to submit it; the smart account repays that cost.</li>
+            <li><b>Not enough gas.</b> Two addresses need QMS: the smart account pays the cost, and the owner address (shown with a small copy button on the Wallet page) needs about 0.05 QMS to submit the transaction. The owner is repaid in the same transaction.</li>
+            <li><b>No local bundler.</b> Signed UserOperations are sent as a handleOps transaction through the QMS RPC. No bundler, VPS, or local service is needed.</li>
+            <li><b>Signature rejected.</b> Both the ECDSA and ML-DSA-44 signatures must match the UserOperation hash. Unlock the wallet again and retry.</li>
             <li><b>Password prompt.</b> Liber Wallet asks for your local password when connecting and before every transaction. The password never leaves this browser.</li>
             <li><b>Auto-lock.</b> The lock setting is an idle timeout. It pauses while the tab is hidden and resets when you use the page.</li>
-            <li><b>Connect shows another address.</b> Reload the page. Older browser-wallet connections are no longer restored or auto-connected.</li>
             <li><b>Wrong network.</b> Liber Wallet only uses QMS Testnet (chain ID 19480). Other networks are not supported.</li>
             <li><b>Transaction pending.</b> Block times are probabilistic. Wait for the receipt instead of resending and check the hash on QMSScan.</li>
             <li><b>Token missing.</b> Paste any ERC-20 address in Swap under Advanced settings. A pool must exist for the pair to trade.</li>
