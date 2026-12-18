@@ -8,8 +8,8 @@ function trimUrl(value: string | undefined): string {
   return (value ?? '').trim().replace(/\/+$/, '')
 }
 
-// The bundler runs on the user's machine. Vercel builds cannot reach it, so
-// the UI shows an explicit offline message instead of failing silently.
+// Kept for compatibility with older deployments. Liber Wallet now submits
+// handleOps through the chain RPC, so no bundler process is required.
 export const BUNDLER_URL =
   trimUrl(import.meta.env.VITE_BUNDLER_URL as string | undefined) || 'http://127.0.0.1:4337'
 
@@ -18,7 +18,7 @@ export const RPC_FALLBACKS = Array.from(
   new Set([RPC_URL, ...fallbackList.split(',').map(trimUrl).filter(Boolean)]),
 )
 
-export const OFFLINE_MESSAGE = 'Bundler offline. Start the local bundler to send transactions.'
+export const OFFLINE_MESSAGE = 'QMS RPC is unreachable. Check your connection and try again.'
 
 type JsonRpcResponse<T> = { result?: T; error?: { message?: string; code?: number } }
 
@@ -102,13 +102,32 @@ export async function waitForReceipt(
   onTick?: (attempt: number) => void,
   maxAttempts = 40,
 ): Promise<UserOperationReceipt> {
+  // The hash returned by buildAndSendUserOperation is a normal chain
+  // transaction hash (the handleOps call), so poll the RPC directly.
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     onTick?.(attempt)
     try {
-      const receipt = await getUserOperationReceipt(hash)
-      if (receipt) return receipt
+      const receipt = await chainRpc<{
+        status?: string
+        transactionHash?: string
+        blockNumber?: string
+      } | null>('eth_getTransactionReceipt', [hash])
+      if (receipt) {
+        return {
+          userOpHash: hash,
+          entryPoint: '',
+          sender: '',
+          nonce: '0',
+          success: receipt.status === '0x1',
+          actualGasCost: '0',
+          actualGasUsed: '0',
+          receipt: {
+            transactionHash: receipt.transactionHash ?? hash,
+            blockNumber: receipt.blockNumber,
+          },
+        }
+      }
     } catch (error) {
-      // A fresh hash is not indexed yet; keep waiting. Only a dead bundler is fatal.
       if (error instanceof Error && error.message === OFFLINE_MESSAGE) throw error
     }
     await new Promise((resolve) => setTimeout(resolve, 3000))

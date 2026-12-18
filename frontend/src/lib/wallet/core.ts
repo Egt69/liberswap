@@ -783,6 +783,15 @@ export async function forgetWallet(): Promise<void> {
   activeMeta = { walletId: RECORD, index: 0 }
 }
 
+/**
+ * Local account used only to submit the signed handleOps transaction. It is
+ * never persisted and must not be cached outside this signing call.
+ */
+export function relayerAccount() {
+  if (!session) throw new Error('Wallet is locked.')
+  return privateKeyToAccount(bytesToHex(session.ecdsaKey))
+}
+
 export async function signEcdsaDigest(digest: Uint8Array): Promise<`0x${string}`> {
   touch()
   if (!session) throw new Error('Wallet is locked.')

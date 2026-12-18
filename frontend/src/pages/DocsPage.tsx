@@ -417,6 +417,7 @@ export default function DocsPage() {
           <h2>Troubleshooting</h2>
           <ul className="doc-list">
             <li><b>Wallet not detected.</b> Liber Wallet is created in the Wallet tab. Open it, unlock or import a 24-word recovery phrase, refresh, then click Connect Wallet.</li>
+            <li><b>No local bundler.</b> Signed UserOperations are sent as a handleOps transaction through the QMS RPC. The wallet owner address needs a small QMS balance to submit it; the smart account repays that cost.</li>
             <li><b>Password prompt.</b> Liber Wallet asks for your local password when connecting and before every transaction. The password never leaves this browser.</li>
             <li><b>Auto-lock.</b> The lock setting is an idle timeout. It pauses while the tab is hidden and resets when you use the page.</li>
             <li><b>Connect shows another address.</b> Reload the page. Older browser-wallet connections are no longer restored or auto-connected.</li>

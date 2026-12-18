@@ -19,7 +19,7 @@ import {
 } from 'viem'
 import deploymentsJson from '../../../../deployments/qms-testnet.json'
 import { ADDR } from '../addresses'
-import { chainRpc, getUserOperationReceipt } from '../bundler'
+import { chainRpc } from '../bundler'
 import * as core from './core'
 import { requestApproval } from './approval'
 import { buildAndSendUserOperation } from './userOperation'
@@ -250,18 +250,6 @@ export const liberWalletConnector = createConnector(({ storage, emitter }) => {
             data,
           })
           return hash
-        }
-
-        if (method === 'eth_getTransactionReceipt') {
-          const receipt = await getUserOperationReceipt(String(args[0])).catch(() => null)
-          if (!receipt) return null
-          return {
-            transactionHash: receipt.receipt?.transactionHash ?? args[0],
-            status: receipt.success ? '0x1' : '0x0',
-            blockNumber: receipt.receipt?.blockNumber ?? null,
-            from: receipt.sender,
-            to: receipt.entryPoint,
-          }
         }
 
         return chainRpc(method, args)

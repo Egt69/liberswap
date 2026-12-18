@@ -76,7 +76,7 @@ export function humanizeError(e: unknown): string {
   if (s.includes('user rejected') || s.includes('rejected the request') || s.includes('denied'))
     return 'Transaction rejected in wallet.'
   if (s.includes('insufficient funds') || s.includes('exceeds balance for gas'))
-    return 'Not enough QMS for gas or transaction value.'
+    return 'The wallet owner address needs a little QMS to submit the transaction. It is repaid by the smart account.'
   if (s.includes('transfer amount exceeds balance') || s.includes('insufficient balance'))
     return 'Not enough token balance for this amount.'
   if (s.includes('insufficient_output_amount') || s.includes('insufficient output amount'))

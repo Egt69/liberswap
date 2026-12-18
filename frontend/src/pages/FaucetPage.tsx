@@ -272,7 +272,8 @@ export default function FaucetPage() {
             This wallet needs native QMS to pay the network fee. Send a small amount of QMS (about 0.05 QMS is
             enough) to <b className="numbers">{address}</b> from the{' '}
             <a href="https://faucet.testnet.qms.finance" target="_blank" rel="noreferrer">QMS faucet</a>, then try
-            again. Liber Wallet is a smart account, so the fee is paid from its own QMS balance.
+            again. The smart account pays the fee. A little QMS is also needed at the wallet owner address shown on
+            the Wallet page so it can submit the signed operation; that amount is repaid in the same transaction.
           </div>
         )}
         <button className="btn btn-primary" disabled={!claimAllReady} onClick={handleClaimAll}>

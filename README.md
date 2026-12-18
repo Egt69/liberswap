@@ -78,29 +78,24 @@ chain, the code is **unaudited**, and chain/bundler transactions still use ECDSA
   Wallet**; other connectors are hidden. An in-page signing prompt warns about
   approvals and unlimited allowances, and batched calls (such as approve + swap)
   use `executeBatch`.
-- **Local bundler** — a local Alto bundler runs in unsafe/non-tracing mode because
-  the QMS RPC has no `debug_traceCall`. See [`BUNDLER.md`](BUNDLER.md) for the
-  rationale and limits.
+- **Direct submission** — no local bundler is needed. The signed UserOperation is
+  submitted as a `handleOps` transaction through the QMS RPC. The owner EOA needs
+  a small QMS balance to submit; the smart account repays it in the same transaction.
+  Older Alto notes are in [`BUNDLER.md`](BUNDLER.md).
 
 ### Try locally
 
-Start the Vite dev server and the local bundler together:
+Start the Vite dev server:
 
 ```powershell
-.\scripts\start-local.ps1
-```
-
-Or run them separately:
-
-```powershell
-.\scripts\run-bundler.ps1
 npm --prefix frontend run dev
 ```
 
 Open `http://localhost:5173/wallet`, create a wallet, store the 24 words offline
-(or restore by pasting the phrase), then connect **Liber Wallet** from the picker. The
-first UserOperation needs an EntryPoint deposit or native QMS on the smart
-account; see [`BUNDLER.md`](BUNDLER.md) and `scripts/deposit-entrypoint.ps1`.
+(or restore by pasting the phrase), then connect **Liber Wallet** from the picker.
+Fund the smart account with a little QMS, and keep a small amount on the owner
+address shown under Wallet so it can submit transactions. Both are testnet-only
+addresses from the same recovery phrase.
 
 ### Wallet contracts and tests
 

@@ -1,6 +1,8 @@
-# Running the Liber Wallet bundler
+# Local bundler (legacy, not required)
 
-The bundler runs **on your laptop only**. There is no VPS and no backend service. Nothing secret leaves the browser except the signed UserOperation sent to this local process.
+Liber Wallet no longer needs this process. `buildAndSendUserOperation` now submits the signed UserOperation directly to EntryPoint as a `handleOps` transaction through the QMS RPC, using the wallet owner EOA as the transaction sender. The owner needs a small QMS balance to submit; EntryPoint repays it from the smart account prefund in the same transaction.
+
+The notes below are kept for older deployments that still set `VITE_BUNDLER_URL`. They do not describe the current default path.
 
 ## One command
 

@@ -1,17 +1,29 @@
 import {
   concatHex,
+  createWalletClient,
+  defineChain,
   encodeFunctionData,
   hashMessage,
   hexToBytes,
+  http,
   parseAbi,
   toHex,
   type Address,
   type Hex,
   type PublicClient,
 } from 'viem'
-import { getUserOperationReceipt, sendUserOperation, waitForReceipt } from '../bundler'
-import { signEcdsaDigest, signMlDigest } from './core'
+import deploymentsJson from '../../../../deployments/qms-testnet.json'
+import { waitForReceipt } from '../bundler'
+import { relayerAccount, signEcdsaDigest, signMlDigest } from './core'
 import { requestPassword } from './passwordGate'
+
+const deployment = deploymentsJson as unknown as { chainId: number; rpcUrl: string }
+const relayChain = defineChain({
+  id: deployment.chainId,
+  name: 'QMS Testnet',
+  nativeCurrency: { name: 'QMS', symbol: 'QMS', decimals: 18 },
+  rpcUrls: { default: { http: [deployment.rpcUrl] } },
+})
 
 const entryPointAbi = parseAbi([
   'function getNonce(address sender, uint192 key) view returns (uint256)',
@@ -27,6 +39,12 @@ const factoryAbi = parseAbi([
 const accountAbi = parseAbi([
   'function execute(address dest, uint256 value, bytes func)',
   'function executeBatch(address[] dest, uint256[] value, bytes[] func)',
+])
+
+// The owner EOA submits the signed UserOperation as a normal handleOps
+// transaction. No bundler process is required; the chain RPC is enough.
+const handleOpsAbi = parseAbi([
+  'function handleOps((address sender, uint256 nonce, bytes initCode, bytes callData, bytes32 accountGasLimits, uint256 preVerificationGas, bytes32 gasFees, bytes paymasterAndData, bytes signature)[] ops, address beneficiary)',
 ])
 
 const PRIORITY_FEE = 2_000_000_000n
@@ -55,37 +73,6 @@ export type PackedUserOperation = {
   preVerificationGas: bigint
   gasFees: Hex
   paymasterAndData: Hex
-  signature: Hex
-}
-
-// ERC-4337 v0.7 off-chain shape expected by bundlers. The EntryPoint packs
-// these into PackedUserOperation on-chain; we keep that form only for hashing.
-type WireUserOperation = {
-  sender: Address
-  nonce: Hex
-  factory: Address | null
-  factoryData: Hex
-  callData: Hex
-  callGasLimit: Hex
-  verificationGasLimit: Hex
-  preVerificationGas: Hex
-  maxFeePerGas: Hex
-  maxPriorityFeePerGas: Hex
-  paymaster: null
-  paymasterVerificationGasLimit: null
-  paymasterPostOpGasLimit: null
-  paymasterData: Hex
-  signature: Hex
-}
-
-type WireFields = {
-  factory: Address | null
-  factoryData: Hex
-  callGasLimit: bigint
-  verificationGasLimit: bigint
-  preVerificationGas: bigint
-  maxFeePerGas: bigint
-  maxPriorityFeePerGas: bigint
   signature: Hex
 }
 
@@ -169,7 +156,6 @@ export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash:
         functionName: 'createAccount',
         args: [args.ecdsaOwner, args.mlPublicKey],
       })
-  const factory = deployed ? null : args.factory
   const initCode: Hex = deployed ? '0x' : concatHex([args.factory, factoryData])
 
   const callData = args.calls?.length
@@ -214,25 +200,17 @@ export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash:
   if (callGasLimit < MIN_CALL_GAS) callGasLimit = MIN_CALL_GAS
   if (callGasLimit > maxCallGas) callGasLimit = maxCallGas
 
-  const fields: WireFields = {
-    factory,
-    factoryData,
-    callGasLimit,
-    verificationGasLimit,
-    preVerificationGas: PRE_VERIFICATION_GAS,
-    maxFeePerGas,
-    maxPriorityFeePerGas: PRIORITY_FEE,
-    signature: '0x',
-  }
+  const preVerificationGas = PRE_VERIFICATION_GAS
+  const maxPriorityFeePerGas = PRIORITY_FEE
 
   const op: PackedUserOperation = {
     sender: account,
     nonce,
     initCode,
     callData,
-    accountGasLimits: pack128(fields.verificationGasLimit, fields.callGasLimit),
-    preVerificationGas: fields.preVerificationGas,
-    gasFees: pack128(fields.maxPriorityFeePerGas, fields.maxFeePerGas),
+    accountGasLimits: pack128(verificationGasLimit, callGasLimit),
+    preVerificationGas,
+    gasFees: pack128(maxPriorityFeePerGas, maxFeePerGas),
     paymasterAndData: '0x',
     signature: '0x',
   }
@@ -246,40 +224,30 @@ export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash:
 
   const ecdsa = await signEcdsaDigest(hexToBytes(hashMessage({ raw: userOpHash })))
   const ml = await signMlDigest(hexToBytes(userOpHash))
-  fields.signature = concatHex([ecdsa, toHex(ml)])
-  op.signature = fields.signature
+  op.signature = concatHex([ecdsa, toHex(ml)])
 
-  const hash = await sendUserOperation(toWire(account, nonce, callData, fields), entryPoint)
+  // Submit directly through the chain RPC. The owner EOA pays the transaction
+  // fee up front and is repaid by EntryPoint from the smart account prefund.
+  const relayer = relayerAccount()
+  const walletClient = createWalletClient({
+    account: relayer,
+    chain: relayChain,
+    transport: http(deployment.rpcUrl),
+  })
+  const hash = await walletClient.writeContract({
+    address: entryPoint,
+    abi: handleOpsAbi,
+    functionName: 'handleOps',
+    args: [[op], relayer.address],
+    gas: verificationGasLimit + callGasLimit + preVerificationGas + 100_000n,
+    maxFeePerGas,
+    maxPriorityFeePerGas,
+  })
   return { hash: hash as `0x${string}`, op }
-}
-
-function toWire(
-  sender: Address,
-  nonce: bigint,
-  callData: Hex,
-  fields: WireFields,
-): WireUserOperation {
-  return {
-    sender,
-    nonce: toHex(nonce),
-    factory: fields.factory,
-    factoryData: fields.factoryData,
-    callData,
-    callGasLimit: toHex(fields.callGasLimit),
-    verificationGasLimit: toHex(fields.verificationGasLimit),
-    preVerificationGas: toHex(fields.preVerificationGas),
-    maxFeePerGas: toHex(fields.maxFeePerGas),
-    maxPriorityFeePerGas: toHex(fields.maxPriorityFeePerGas),
-    paymaster: null,
-    paymasterVerificationGasLimit: null,
-    paymasterPostOpGasLimit: null,
-    paymasterData: '0x',
-    signature: fields.signature,
-  }
 }
 
 export function receiptStatus(receipt: { success: boolean }): string {
   return receipt.success ? 'Confirmed' : 'Reverted'
 }
 
-export { getUserOperationReceipt, waitForReceipt }
+export { waitForReceipt }
