@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { encodeFunctionData, type Abi, type Address } from 'viem'
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi'
 import { qmsTestnet } from './chain'
+import { activityLabel, recordActivity } from './activity'
 import { OFFLINE_MESSAGE, waitForReceipt } from './bundler'
 
 export type TxStatus = 'idle' | 'preparing' | 'signing' | 'pending' | 'success' | 'error'
@@ -231,6 +232,12 @@ export function useTx() {
           return false
         }
         setState({ status: 'success', message: successMessage, hash: confirmedHash })
+        recordActivity(address, {
+          hash: confirmedHash,
+          label: activityLabel(call.functionName),
+          incoming: false,
+          time: Math.floor(Date.now() / 1000),
+        })
         onSuccess?.()
         return true
       } catch (e) {

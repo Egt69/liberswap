@@ -4,6 +4,7 @@ import { ADDR } from '../../lib/addresses'
 import { qmsTestnet, RPC_URL } from '../../lib/chain'
 import { counterfactualAddress } from '../../lib/wallet/userOperation'
 import { explorerTx } from '../../lib/chain'
+import { readActivity } from '../../lib/activity'
 
 const client = createPublicClient({ chain: qmsTestnet, transport: http(RPC_URL) })
 const API = 'https://testnet.qmsscan.io/api'
@@ -99,7 +100,13 @@ export default function WalletActivity({ ecdsaAddress, mlPublicKeyHex }: { ecdsa
         })
       }
 
-      const rows = [...byHash.values()].sort((a, b) => b.time - a.time).slice(0, 8)
+      // Locally recorded sends appear immediately, before explorer indexing.
+      for (const row of readActivity(account)) {
+        if (!row.hash || byHash.has(row.hash)) continue
+        byHash.set(row.hash, row)
+      }
+
+      const rows = [...byHash.values()].sort((a, b) => b.time - a.time).slice(0, 10)
       setActivity(rows)
       setError(rows.length ? '' : 'No recent transactions.')
     })
