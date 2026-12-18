@@ -239,9 +239,17 @@ export default function LaunchPage() {
     if (!logoFile) return logoUrl.trim()
     setUploadingLogo(true)
     try {
-      const body = new FormData()
-      body.append('file', logoFile)
-      const response = await fetch('/api/upload-logo', { method: 'POST', body })
+      const bytes = new Uint8Array(await logoFile.arrayBuffer())
+      let binary = ''
+      const chunk = 0x8000
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
+      }
+      const response = await fetch('/api/upload-logo', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ contentType: logoFile.type, data: btoa(binary) }),
+      })
       const data: any = await response.json().catch(() => ({}))
       if (!response.ok || !data?.url) throw new Error(data?.error ?? 'Logo upload failed.')
       setLogoUrl(String(data.url))
