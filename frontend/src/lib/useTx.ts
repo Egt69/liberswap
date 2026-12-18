@@ -57,7 +57,7 @@ export function humanizeError(e: unknown): string {
   if (s.includes('not been authorized') || s.includes('unauthorized') || s.includes('from address'))
     return 'This address is not active in your wallet. Switch to the chosen account in your wallet, or reconnect and pick another address.'
   if (s.includes('aa21') || s.includes('prefund'))
-    return 'This wallet has no QMS for network gas. Send a small amount of QMS to your wallet address from the QMS faucet, then try again.'
+    return 'This smart account has no QMS to pay EntryPoint gas. Send about 0.05 QMS to the Receive address shown on the Wallet page (the smart account), then try again.'
   if (s.includes('aa13') || s.includes('aa14') || s.includes('aa15'))
     return 'Smart account deployment failed. Make sure the wallet has QMS for gas, then try again.'
   if (s.includes('connector not found') || s.includes('providernotfounderror') || s.includes('provider not found'))
