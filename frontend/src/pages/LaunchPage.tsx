@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { parseUnits, zeroAddress, type Address } from 'viem'
@@ -121,6 +121,9 @@ export default function LaunchPage() {
   const [supplyStr, setSupplyStr] = useState('')
   const [decimalsStr, setDecimalsStr] = useState('18')
   const [logoUrl, setLogoUrl] = useState('')
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [logoPreview, setLogoPreview] = useState('')
+  const [uploadingLogo, setUploadingLogo] = useState(false)
   const [description, setDescription] = useState('')
   const [quoteKey, setQuoteKey] = useState<QuoteKey>('kusdc')
   const [tokenLiqStr, setTokenLiqStr] = useState('')
@@ -207,6 +210,50 @@ export default function LaunchPage() {
 
   const previewAddr = useMemo(() => fakeAddressFromSymbol(symbol || 'TOKEN'), [symbol])
 
+  useEffect(() => () => {
+    if (logoPreview.startsWith('blob:')) URL.revokeObjectURL(logoPreview)
+  }, [logoPreview])
+
+  function pickLogo(file: File | undefined) {
+    if (!file) {
+      setLogoFile(null)
+      setLogoPreview('')
+      setLogoUrl('')
+      return
+    }
+    if (!['image/png', 'image/jpeg'].includes(file.type)) {
+      setError('Logo must be a JPG or PNG image.')
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Logo must be 2 MB or smaller.')
+      return
+    }
+    setError('')
+    setLogoFile(file)
+    setLogoPreview(URL.createObjectURL(file))
+    setLogoUrl('')
+  }
+
+  async function uploadLogo(): Promise<string | null> {
+    if (!logoFile) return logoUrl.trim()
+    setUploadingLogo(true)
+    try {
+      const body = new FormData()
+      body.append('file', logoFile)
+      const response = await fetch('/api/upload-logo', { method: 'POST', body })
+      const data: any = await response.json().catch(() => ({}))
+      if (!response.ok || !data?.url) throw new Error(data?.error ?? 'Logo upload failed.')
+      setLogoUrl(String(data.url))
+      return String(data.url)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Logo upload failed.')
+      return null
+    } finally {
+      setUploadingLogo(false)
+    }
+  }
+
   function validateStep1(): boolean {
     if (!name.trim()) { setError('Token name is required.'); return false }
     if (name.trim().length > 64) { setError('Token name is too long (max 64 characters).'); return false }
@@ -217,7 +264,7 @@ export default function LaunchPage() {
       return false
     }
     if (!supplyBig) { setError('Enter a valid total supply greater than zero.'); return false }
-    if (logoUrl.trim()) {
+    if (!logoFile && logoUrl.trim()) {
       try {
         const u = new URL(logoUrl.trim())
         if (!['http:', 'https:'].includes(u.protocol)) throw new Error('bad protocol')
@@ -292,6 +339,8 @@ export default function LaunchPage() {
 
   async function handleLaunch() {
     if (!factoryAddr || !supplyBig || !tokenLiqBig || !quoteLiqBig) return
+    const finalLogoUrl = await uploadLogo()
+    if (finalLogoUrl === null) return
     const ok = await launchTx.run(
       {
         address: factoryAddr,
@@ -303,7 +352,7 @@ export default function LaunchPage() {
             symbol: symbol.trim().toUpperCase(),
             decimals: decimalsNum,
             totalSupply: supplyBig,
-            logoUrl: logoUrl.trim(),
+            logoUrl: finalLogoUrl,
             description: description.trim(),
             quoteToken: quoteCfg.address,
             tokenLiquidity: tokenLiqBig,
@@ -328,7 +377,7 @@ export default function LaunchPage() {
           symbol: symbol.trim().toUpperCase(),
           supply: fmtUnits(supplyBig, decimalsNum),
           address: token,
-          logoUrl: logoUrl.trim(),
+          logoUrl: finalLogoUrl,
         })
         setShowResult(true)
       }
@@ -387,8 +436,24 @@ export default function LaunchPage() {
             <input className="input numbers" inputMode="decimal" placeholder="1000000" value={supplyStr} onChange={(e) => setSupplyStr(e.target.value)} />
             <label className="field-label">Decimals (default 18)</label>
             <input className="input numbers" inputMode="numeric" value={decimalsStr} onChange={(e) => setDecimalsStr(e.target.value)} />
-            <label className="field-label">Logo URL (optional, URL only)</label>
-            <input className="input numbers" placeholder="https://example.com/logo.png" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} />
+            <label className="field-label">Logo (optional, JPG or PNG, max 2 MB)</label>
+            <input
+              className="input"
+              type="file"
+              accept="image/png,image/jpeg"
+              disabled={uploadingLogo}
+              onChange={(e) => pickLogo(e.target.files?.[0])}
+            />
+            {logoPreview && (
+              <img src={logoPreview} alt="Logo preview" style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 12, marginTop: 8 }} />
+            )}
+            {uploadingLogo && <p className="muted small">Uploading logo…</p>}
+            {import.meta.env.DEV && (
+              <details style={{ marginTop: 6 }}>
+                <summary className="muted small">Dev only: paste an image URL instead</summary>
+                <input className="input numbers" placeholder="https://example.com/logo.png" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} />
+              </details>
+            )}
             <label className="field-label">Description (optional)</label>
             <textarea className="input" rows={3} placeholder="What is this token for?" value={description} onChange={(e) => setDescription(e.target.value)} />
             <button className="btn btn-primary full" onClick={() => { if (validateStep1()) setStep(2) }}>Continue to pool</button>
@@ -397,7 +462,11 @@ export default function LaunchPage() {
           <section className="card">
             <h3 style={{ marginTop: 0 }}>Live preview</h3>
             <div className="row">
-              <TokenAvatar address={previewAddr} symbol={symbol || '?'} logoUrl={logoUrl.trim()} size={46} resolveFromChain={false} />
+              {logoPreview ? (
+                <img src={logoPreview} alt="Logo preview" style={{ width: 46, height: 46, objectFit: 'cover', borderRadius: 10 }} />
+              ) : (
+                <TokenAvatar address={previewAddr} symbol={symbol || '?'} logoUrl={logoUrl.trim()} size={46} resolveFromChain={false} />
+              )}
               <div>
                 <div style={{ fontWeight: 850 }}>{name.trim() || 'Your Token'}</div>
                 <div className="muted small numbers">{symbol.trim().toUpperCase() || 'TOKEN'} · {decimalsNum} decimals</div>
