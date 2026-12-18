@@ -56,14 +56,14 @@ export function humanizeError(e: unknown): string {
     return 'Liber Wallet is locked. Unlock it on the Wallet page, then try again.'
   if (s.includes('not been authorized') || s.includes('unauthorized') || s.includes('from address'))
     return 'This address is not active in your wallet. Switch to the chosen account in your wallet, or reconnect and pick another address.'
-  if (s.includes('aa21') || s.includes('prefund'))
+  if (s.includes("aa21 didn't pay prefund") || s.includes('account: prefund failed'))
     return 'This smart account has no QMS to pay EntryPoint gas. Send about 0.05 QMS to the Receive address shown on the Wallet page (the smart account), then try again.'
   if (s.includes('aa13') || s.includes('aa14') || s.includes('aa15'))
     return 'Smart account deployment failed. Make sure the wallet has QMS for gas, then try again.'
   if (s.includes('connector not found') || s.includes('providernotfounderror') || s.includes('provider not found'))
     return 'Liber Wallet is not ready. Refresh the page, unlock it on the Wallet page, then connect again.'
   if (s.includes('failed to connect')) return 'Failed to connect Liber Wallet. Unlock it on the Wallet page, then try again.'
-  if (s.includes('aa25') || s.includes('invalid account nonce'))
+  if (s.includes('invalid account nonce') || s.includes('aa25 invalid account nonce'))
     return 'Another transaction from this wallet is still pending. Wait for it to confirm, then try again.'
   if (s.includes('invalid userop signature'))
     return 'The hybrid signature was rejected. Unlock Liber Wallet again and retry.'

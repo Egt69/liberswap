@@ -63,6 +63,28 @@ const EXECUTE_OVERHEAD_GAS = 100_000n
 const FALLBACK_CALL_GAS = 500_000n
 const FALLBACK_BATCH_CALL_GAS = 1_000_000n
 const EXTRA_BATCH_CALL_OVERHEAD = 30_000n
+const PENDING_NONCE_TTL = 5 * 60_000
+const pendingNonces = new Map<string, { nonce: bigint; at: number }>()
+
+async function readAccountNonce(
+  client: PublicClient,
+  entryPoint: Address,
+  account: Address,
+): Promise<bigint> {
+  const request = {
+    address: entryPoint,
+    abi: entryPointAbi,
+    functionName: 'getNonce',
+    args: [account, 0n],
+  } as const
+  // A previous UserOperation can still be in the mempool. Read the pending
+  // state first so the next operation does not reuse the same EntryPoint nonce.
+  try {
+    return await client.readContract({ ...request, blockTag: 'pending' })
+  } catch {
+    return client.readContract({ ...request, blockTag: 'latest' })
+  }
+}
 
 export type PackedUserOperation = {
   sender: Address
@@ -142,12 +164,11 @@ export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash:
   // touching chain state or building a signature.
   if (!(await requestPassword())) throw new Error('Password verification cancelled. Transaction not sent.')
   const { client, account, entryPoint } = args
-  const nonce = await client.readContract({
-    address: entryPoint,
-    abi: entryPointAbi,
-    functionName: 'getNonce',
-    args: [account, 0n],
-  })
+  const nonceKey = account.toLowerCase()
+  const chainNonce = await readAccountNonce(client, entryPoint, account)
+  const pending = pendingNonces.get(nonceKey)
+  const localNonce = pending && Date.now() - pending.at < PENDING_NONCE_TTL ? pending.nonce : undefined
+  const nonce = localNonce !== undefined && localNonce > chainNonce ? localNonce : chainNonce
   const deployed = await accountDeployed(client, account)
   const factoryData: Hex = deployed
     ? '0x'
@@ -243,6 +264,7 @@ export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash:
     maxFeePerGas,
     maxPriorityFeePerGas,
   })
+  pendingNonces.set(nonceKey, { nonce: nonce + 1n, at: Date.now() })
   return { hash: hash as `0x${string}`, op }
 }
 
