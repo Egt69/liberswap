@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { encodeFunctionData, formatUnits, isAddress, parseUnits, zeroAddress, type Address, type Hex } from 'viem'
+import { formatUnits, isAddress, parseUnits, zeroAddress, type Address } from 'viem'
 import { useAccount, useBalance, usePublicClient, useReadContract, useReadContracts } from 'wagmi'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpDown, Search, X } from 'lucide-react'
@@ -16,9 +16,6 @@ import TokenAvatar from '../components/TokenAvatar'
 import QwapPoolsPanel from '../components/QwapPoolsPanel'
 import { SHOW_QWAP_UI } from '../lib/ui'
 import { displaySymbol } from '../lib/pairs'
-import * as core from '../lib/wallet/core'
-import { buildAndSendUserOperation, waitForReceipt } from '../lib/wallet/userOperation'
-import { requestApproval } from '../lib/wallet/approval'
 import { createChart, ColorType, AreaSeries } from 'lightweight-charts'
 
 const MAX_UINT = (1n << 256n) - 1n
@@ -151,7 +148,7 @@ function PairMiniChart({ pairAddr }: { pairAddr?: string }) {
 }
 
 export default function DexPage() {
-  const { address, isConnected, connector } = useAccount()
+  const { address, isConnected } = useAccount()
   const publicClient = usePublicClient()
   const [searchParams] = useSearchParams()
   const [inAddr, setInAddr] = useState<string>(ADDR.kusdc.toLowerCase())
@@ -164,7 +161,6 @@ export default function DexPage() {
   const [deadlineStr, setDeadlineStr] = useState('20')
   const [tokenSearchOpen, setTokenSearchOpen] = useState(false)
   const [tokenQuery, setTokenQuery] = useState('')
-  const [batchStatus, setBatchStatus] = useState('')
   const tx = useTx()
 
   // ---- URL presets: /dex?pair=0x… or /dex?from=0x…&to=0x… -----------------
@@ -659,55 +655,6 @@ export default function DexPage() {
     if (request) await tx.run(request, refresh)
   }
 
-  async function handleHybridBatch() {
-    const state = core.getState()
-    const request = swapRequest()
-    if (!state.ecdsaAddress || !state.mlPublicKeyHex || !publicClient || !address || !request) return
-    setBatchStatus('Waiting for approval…')
-    const approved = await requestApproval({
-      action: 'Approve & swap',
-      destination: request.address,
-      amount: `${fmtUnits(amountIn ?? 0n, tokenIn.decimals)} ${tokenIn.symbol}`,
-      fee: 'Estimated at send time',
-      approval: { token: tokenIn.symbol, spender: activeRouter, amount: 'Unlimited', unlimited: true },
-      notes: ['Approval and swap are batched into one UserOperation.'],
-    })
-    if (!approved) {
-      setBatchStatus('Approve & swap rejected.')
-      return
-    }
-    setBatchStatus('Signing approve + swap in one UserOperation…')
-    try {
-      const approveData = encodeFunctionData({
-        abi: erc20Abi,
-        functionName: 'approve',
-        args: [activeRouter, MAX_UINT],
-      })
-      const swapData = encodeFunctionData(request as any)
-      const { hash } = await buildAndSendUserOperation({
-        client: publicClient,
-        account: address as Address,
-        factory: ADDR.hybridFactory!,
-        entryPoint: ADDR.entryPointV07!,
-        ecdsaOwner: state.ecdsaAddress as Address,
-        mlPublicKey: state.mlPublicKeyHex as Hex,
-        target: address as Address,
-        value: 0n,
-        data: '0x',
-        calls: [
-          { target: tokenIn.address as Address, value: 0n, data: approveData },
-          { target: request.address, value: request.value, data: swapData },
-        ],
-      })
-      setBatchStatus('Waiting for a block (~12s)…')
-      const receipt = await waitForReceipt(hash)
-      setBatchStatus(receipt.success ? 'Approve + swap confirmed.' : 'Approve + swap reverted.')
-      refresh()
-    } catch (cause) {
-      setBatchStatus(cause instanceof Error ? cause.message : 'Batched swap failed.')
-    }
-  }
-
   const statsPair = pairDex === 'liber' ? indexerPair.data : undefined
   const recentSwaps: any[] = pairDex === 'liber' ? indexerTrades.data?.trades ?? [] : []
   const symFor = (addr: string | undefined): string => {
@@ -968,18 +915,6 @@ export default function DexPage() {
             <div className="muted small">
               Approval is a separate transaction. After it confirms, click Swap below to complete the trade.
             </div>
-            {connector?.id === 'liberWallet' && (
-              <>
-                <button
-                  className="btn btn-primary full"
-                  disabled={!amountIn || expectedOut === undefined || !pairAddr || insufficientBalance || !!slippageIssue || !!deadline.error}
-                  onClick={() => void handleHybridBatch()}
-                >
-                  Approve &amp; Swap in one UserOperation
-                </button>
-                {batchStatus && <p className="muted small">{batchStatus}</p>}
-              </>
-            )}
           </>
         )}
         <button
