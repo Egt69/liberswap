@@ -80,8 +80,8 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
       </div>
 
       <div className="kv wallet-account-address">
-        <span>Receive address</span>
-        <b className="numbers">{account ? `${account.slice(0, 10)}…${account.slice(-8)}` : 'Deriving…'}</b>
+        <span>Smart account (deposit QMS here)</span>
+        <b className="numbers" title={account ?? ''}>{account ? `${account.slice(0, 10)}…${account.slice(-8)}` : 'Deriving…'}</b>
       </div>
       <button className="btn btn-secondary full" onClick={() => void copy()}>
         <Copy size={14} /> {copied ? 'Copied' : 'Copy address'}
