@@ -20,6 +20,8 @@ export function current(): boolean {
 }
 
 export function requestPassword(): Promise<boolean> {
+  // A newer request must not leave an earlier await hanging forever.
+  pending?.resolve(false)
   return new Promise<boolean>((resolve) => {
     pending = { resolve }
     notify()

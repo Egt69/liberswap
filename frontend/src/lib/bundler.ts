@@ -1,4 +1,6 @@
+import { decodeEventLog, hexToString, parseAbi } from 'viem'
 import deploymentsJson from '../../../deployments/qms-testnet.json'
+import { ADDR } from './addresses'
 
 const deployment = deploymentsJson as unknown as { rpcUrl: string }
 const envRpc = (import.meta.env.VITE_RPC_URL as string | undefined) ?? ''
@@ -88,6 +90,7 @@ export type UserOperationReceipt = {
   sender: string
   nonce: string
   success: boolean
+  reason?: string
   actualGasCost: string
   actualGasUsed: string
   receipt?: { transactionHash?: string; blockNumber?: string }
@@ -97,13 +100,28 @@ export function getUserOperationReceipt(hash: string): Promise<UserOperationRece
   return bundlerRpc<UserOperationReceipt | null>('eth_getUserOperationReceipt', [hash])
 }
 
+const entryPointEvents = parseAbi([
+  'event UserOperationEvent(bytes32 indexed userOpHash,address indexed sender,address indexed paymaster,uint256 nonce,bool success,uint256 actualGasCost,uint256 actualGasUsed)',
+  'event UserOperationRevertReason(bytes32 indexed userOpHash,address indexed sender,uint256 nonce,bytes revertReason)',
+])
+
+function decodeReason(data: string): string {
+  try {
+    return hexToString(data as `0x${string}`).replace(/\0+$/, '')
+  } catch {
+    return ''
+  }
+}
+
 export async function waitForReceipt(
   hash: string,
+  userOpHash?: string,
   onTick?: (attempt: number) => void,
   maxAttempts = 40,
 ): Promise<UserOperationReceipt> {
   // The hash returned by buildAndSendUserOperation is a normal chain
   // transaction hash (the handleOps call), so poll the RPC directly.
+  const entryPoint = String(ADDR.entryPointV07 ?? '').toLowerCase()
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     onTick?.(attempt)
     try {
@@ -111,14 +129,38 @@ export async function waitForReceipt(
         status?: string
         transactionHash?: string
         blockNumber?: string
+        logs?: { address?: string; topics?: string[]; data?: string }[]
       } | null>('eth_getTransactionReceipt', [hash])
       if (receipt) {
+        let success = receipt.status === '0x1'
+        let reason: string | undefined
+        let found = false
+        for (const log of receipt.logs ?? []) {
+          if (String(log.address ?? '').toLowerCase() !== entryPoint) continue
+          try {
+            const decoded = decodeEventLog({
+              abi: entryPointEvents,
+              data: (log.data ?? '0x') as `0x${string}`,
+              topics: (log.topics ?? []) as [`0x${string}`, ...`0x${string}`[]],
+            })
+            if (userOpHash && String(decoded.args.userOpHash ?? '').toLowerCase() !== userOpHash.toLowerCase()) continue
+            found = true
+            if (decoded.eventName === 'UserOperationEvent') success = Boolean(decoded.args.success)
+            if (decoded.eventName === 'UserOperationRevertReason') {
+              success = false
+              reason = decodeReason(String(decoded.args.revertReason ?? ''))
+            }
+          } catch {
+            // Ignore logs from other contracts or unknown events.
+          }
+        }
         return {
-          userOpHash: hash,
-          entryPoint: '',
+          userOpHash: userOpHash ?? hash,
+          entryPoint,
           sender: '',
           nonce: '0',
-          success: receipt.status === '0x1',
+          success: found ? success : receipt.status === '0x1',
+          reason,
           actualGasCost: '0',
           actualGasUsed: '0',
           receipt: {

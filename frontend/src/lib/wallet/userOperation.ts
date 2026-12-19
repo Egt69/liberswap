@@ -65,6 +65,12 @@ const FALLBACK_BATCH_CALL_GAS = 1_000_000n
 const EXTRA_BATCH_CALL_OVERHEAD = 30_000n
 const PENDING_NONCE_TTL = 5 * 60_000
 const pendingNonces = new Map<string, { nonce: bigint; at: number }>()
+const userOpHashesByTx = new Map<string, Hex>()
+
+/** The connector only returns the bundle tx hash; recover its UserOp hash. */
+export function userOpHashForTx(hash: string): Hex | undefined {
+  return userOpHashesByTx.get(hash.toLowerCase())
+}
 
 async function readAccountNonce(
   client: PublicClient,
@@ -159,7 +165,7 @@ async function estimateInnerCallGas(
   }
 }
 
-export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash: string; op: PackedUserOperation }> {
+export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash: string; userOpHash: Hex; op: PackedUserOperation }> {
   // Every signing path goes through here. Require the local password before
   // touching chain state or building a signature.
   if (!(await requestPassword())) throw new Error('Password verification cancelled. Transaction not sent.')
@@ -265,7 +271,8 @@ export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash:
     maxPriorityFeePerGas,
   })
   pendingNonces.set(nonceKey, { nonce: nonce + 1n, at: Date.now() })
-  return { hash: hash as `0x${string}`, op }
+  userOpHashesByTx.set(hash.toLowerCase(), userOpHash)
+  return { hash: hash as `0x${string}`, userOpHash, op }
 }
 
 export function receiptStatus(receipt: { success: boolean }): string {

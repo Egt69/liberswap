@@ -4,6 +4,7 @@ import { ADDR } from '../../lib/addresses'
 import { qmsTestnet, RPC_URL } from '../../lib/chain'
 import { counterfactualAddress } from '../../lib/wallet/userOperation'
 import { addToken, getErc20Tokens, removeToken, subscribeTokens, type WalletToken } from '../../lib/wallet/tokens'
+import { WALLET_REFRESH_EVENT } from '../../lib/wallet/refresh'
 
 const client = createPublicClient({ chain: qmsTestnet, transport: http(RPC_URL) })
 
@@ -20,22 +21,29 @@ export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddr
   useEffect(() => {
     if (!ADDR.hybridFactory) return
     let alive = true
-    void counterfactualAddress(client, ADDR.hybridFactory, ecdsaAddress, mlPublicKeyHex)
-      .then(async (account) => {
-        const values = await Promise.all(
-          tokens.map((token) =>
-            client.readContract({ address: token.address, abi: erc20Abi, functionName: 'balanceOf', args: [account] }),
-          ),
-        )
-        if (!alive) return
-        const next: Record<string, string> = {}
-        tokens.forEach((token, index) => {
-          next[token.address.toLowerCase()] = formatUnits(values[index], token.decimals).slice(0, 10)
+    const load = () => {
+      void counterfactualAddress(client, ADDR.hybridFactory!, ecdsaAddress, mlPublicKeyHex)
+        .then(async (account) => {
+          const values = await Promise.all(
+            tokens.map((token) =>
+              client.readContract({ address: token.address, abi: erc20Abi, functionName: 'balanceOf', args: [account] }),
+            ),
+          )
+          if (!alive) return
+          const next: Record<string, string> = {}
+          tokens.forEach((token, index) => {
+            next[token.address.toLowerCase()] = formatUnits(values[index], token.decimals).slice(0, 10)
+          })
+          setBalances(next)
         })
-        setBalances(next)
-      })
-      .catch(() => {})
-    return () => { alive = false }
+        .catch(() => {})
+    }
+    load()
+    window.addEventListener(WALLET_REFRESH_EVENT, load)
+    return () => {
+      alive = false
+      window.removeEventListener(WALLET_REFRESH_EVENT, load)
+    }
   }, [tokens, ecdsaAddress, mlPublicKeyHex])
 
   async function submit() {

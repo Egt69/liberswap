@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 export default function DisclaimerPage() {
   return (
     <div className="stack">
@@ -142,7 +144,7 @@ export default function DisclaimerPage() {
           Uniswap V2 contract code is reused under the GPL-3.0 license as described in the repository.
         </p>
         <p className="muted small">
-          Questions about this disclaimer: see the <a href="/docs">Documentation</a> page.
+          Questions about this disclaimer: see the <Link to="/docs">Documentation</Link> page.
         </p>
       </section>
 

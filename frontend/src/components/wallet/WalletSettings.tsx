@@ -73,7 +73,7 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
           args: [prepared.ecdsaAddress as Address, prepared.mlPublicKeyHex],
         })
       }
-      const { hash } = await buildAndSendUserOperation({
+      const { hash, userOpHash } = await buildAndSendUserOperation({
         client,
         account,
         factory: ADDR.hybridFactory!,
@@ -85,10 +85,10 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
         data,
       })
       setStatus('Waiting for a block (~12s)…')
-      const receipt = await waitForReceipt(hash)
-      if (!receipt.success) throw new Error('Rotation transaction reverted.')
+      const receipt = await waitForReceipt(hash, userOpHash)
+      if (!receipt.success) throw new Error(receipt.reason ? `Rotation reverted: ${receipt.reason}` : 'Rotation transaction reverted.')
       if (finalize) {
-        core.finalizeRotationLocal()
+        core.finalizeRotationLocal(account)
         setPrepared(null)
       }
       setStatus(finalize ? 'Keys rotated.' : 'Rotation scheduled. Finalize after 1 hour.')

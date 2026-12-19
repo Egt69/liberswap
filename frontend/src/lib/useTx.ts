@@ -4,6 +4,7 @@ import { useAccount, usePublicClient, useWalletClient } from 'wagmi'
 import { qmsTestnet } from './chain'
 import { activityLabel, recordActivity } from './activity'
 import { notifyWalletRefresh } from './wallet/refresh'
+import { userOpHashForTx } from './wallet/userOperation'
 import { OFFLINE_MESSAGE, waitForReceipt } from './bundler'
 
 export type TxStatus = 'idle' | 'preparing' | 'signing' | 'pending' | 'success' | 'error'
@@ -76,7 +77,7 @@ export function humanizeError(e: unknown): string {
   // broad match would hide the real failure with a misleading bundler message.
   if (s.includes('insufficient allowance') || s.includes('transfer amount exceeds allowance'))
     return 'Allowance is too low. Click Approve first, then try again.'
-  if (s.includes('user rejected') || s.includes('rejected the request') || s.includes('denied'))
+  if (s.includes('user rejected') || s.includes('rejected the request') || s.includes('user denied transaction'))
     return 'Transaction rejected in wallet.'
   if (s.includes('insufficient funds') || s.includes('exceeds balance for gas'))
     return 'The wallet owner address needs a little QMS to submit the transaction. It is repaid by the smart account.'
@@ -88,7 +89,7 @@ export function humanizeError(e: unknown): string {
   // Viem wraps contract errors with the full function signature, which
   // contains a `deadline` parameter name. Matching that word would mask the
   // real failure (for example an offline bundler) as a deadline problem.
-  if (s.includes('uniswapv2router: expired') || s.includes('expired') || s.includes('deadline exceeded'))
+  if (s.includes('uniswapv2router: expired') || s.includes('aa22 expired') || s.includes('deadline exceeded'))
     return 'Transaction deadline passed. Please submit again.'
   if (s.includes('uniswapv2: k'))
     return 'Swap rejected by the pool curve (K). Price moved. Try again with higher slippage.'
@@ -210,7 +211,7 @@ export function useTx() {
         let confirmedHash = hash
         try {
           if (isLiber) {
-            const receipt = await waitForReceipt(hash)
+            const receipt = await waitForReceipt(hash, userOpHashForTx(hash))
             // Explorer links need the bundle transaction hash, not the op hash.
             confirmedHash = receipt.receipt?.transactionHash ?? hash
             if (!receipt.success) {

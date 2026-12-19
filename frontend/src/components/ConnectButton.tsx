@@ -35,6 +35,15 @@ export default function ConnectButton() {
     prevConnectedRef.current = isConnected
   }, [isConnected, connector?.name, toast])
 
+  useEffect(() => {
+    if (!accountPicker) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAccountPicker(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [accountPicker])
+
   // Liber Wallet can expose several addresses. Ask which one to use instead
   // of silently taking the first one.
   useEffect(() => {
@@ -140,8 +149,8 @@ export default function ConnectButton() {
           </button>
         </div>
         {accountPicker && createPortal(
-          <div className="wallet-modal-backdrop" role="presentation">
-            <div className="wallet-modal" role="dialog" aria-label="Choose account">
+          <div className="wallet-modal-backdrop" role="presentation" onClick={() => setAccountPicker(null)}>
+            <div className="wallet-modal" role="dialog" aria-label="Choose account" onClick={(e) => e.stopPropagation()}>
               <div className="wallet-modal-head">
                 <div>
                   <div className="modal-title">Choose an account</div>
@@ -149,6 +158,13 @@ export default function ConnectButton() {
                     {accountPicker.name} has {accountPicker.accounts.length} addresses. Choose which one LiberSwap should use.
                   </div>
                 </div>
+                <button
+                  className="btn btn-ghost icon-btn"
+                  aria-label="Close account picker"
+                  onClick={() => setAccountPicker(null)}
+                >
+                  <X size={18} />
+                </button>
               </div>
               {accountPicker.accounts.map((item, index) => {
                 const label = accountPicker.isLiber ? liberAccountLabels()[item.toLowerCase()] : undefined

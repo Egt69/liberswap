@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { ADDR, STABLE } from '../lib/addresses'
 import { CHAIN_ID, EXPLORER_URL, RPC_URL, WS_URL, explorerAddress } from '../lib/chain'
 import { QWAP_FACTORY, QWAP_POOLS, QWAP_ROUTER, QWAP_WETH } from '../lib/qwap'
@@ -502,7 +503,7 @@ export default function DocsPage() {
             Also see the <a href="https://docs.qms.finance/terms-of-use/" target="_blank" rel="noreferrer">QMS Terms of Use</a>
             {' and '}
             <a href="https://docs.qms.finance/privacy-policy/" target="_blank" rel="noreferrer">Privacy Policy</a>.
-            Please read the LiberSwap <a href="/disclaimer">Disclaimer</a> before using this app.
+            Please read the LiberSwap <Link to="/disclaimer">Disclaimer</Link> before using this app.
           </p>
         </section>
       </div>

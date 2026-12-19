@@ -45,6 +45,8 @@ export type WalletAccount = {
   label: string
   ecdsaAddress: string
   mlPublicKeyHex: string
+  /** Deployed smart-account address; stays fixed even after key rotation. */
+  smartAccountAddress?: string
 }
 
 export type WalletInfo = {
@@ -61,6 +63,7 @@ type Session = {
   mlSeed: Uint8Array
   mlPublicKey: Uint8Array
   ecdsaAddress: string
+  smartAccountAddress?: string
 }
 
 type PqResponse =
@@ -467,15 +470,33 @@ export function getPendingRotation(): { ecdsaAddress: string; mlPublicKeyHex: `0
   }
 }
 
-export function finalizeRotationLocal(): void {
+export function finalizeRotationLocal(smartAccount?: string): void {
   if (!pendingRotation || !session) throw new Error('No pending rotation.')
+  const previous = {
+    ecdsaKey: session.ecdsaKey,
+    mlSeed: session.mlSeed,
+    mlPublicKey: session.mlPublicKey,
+  }
+  const id = accountId(session.walletId, session.index)
+  // The deployed CREATE2 address is bound to the initial key pair and never
+  // changes when the account's stored owner keys are rotated.
+  const deployedAddress = smartAccount ?? session.smartAccountAddress
   session.ecdsaKey = pendingRotation.ecdsaKey
   session.mlSeed = pendingRotation.mlSeed
   session.mlPublicKey = pendingRotation.mlPublicKey
   session.ecdsaAddress = pendingRotation.ecdsaAddress
+  session.smartAccountAddress = deployedAddress
+  wipe(previous.ecdsaKey)
+  wipe(previous.mlSeed)
+  wipe(previous.mlPublicKey)
   accountInfos = accountInfos.map((item) =>
-    item.id === accountId(session!.walletId, session!.index)
-      ? { ...item, ecdsaAddress: session!.ecdsaAddress, mlPublicKeyHex: bytesToHex(session!.mlPublicKey) }
+    item.id === id
+      ? {
+          ...item,
+          ecdsaAddress: session!.ecdsaAddress,
+          mlPublicKeyHex: bytesToHex(session!.mlPublicKey),
+          smartAccountAddress: deployedAddress ?? item.smartAccountAddress,
+        }
       : item,
   )
   pendingRotation = null
@@ -525,6 +546,13 @@ export function getState(): PublicWalletState {
     ecdsaAddress: session.ecdsaAddress,
     mlPublicKeyHex: bytesToHex(session.mlPublicKey),
   }
+}
+
+/** Deployed smart-account address of the active key pair, if already known. */
+export function getActiveSmartAccountAddress(): string | undefined {
+  if (!session) return undefined
+  const id = accountId(session.walletId, session.index)
+  return accountInfos.find((item) => item.id === id)?.smartAccountAddress ?? session.smartAccountAddress
 }
 
 export async function hasStoredWallet(): Promise<boolean> {

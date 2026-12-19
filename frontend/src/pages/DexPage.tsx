@@ -684,7 +684,7 @@ export default function DexPage() {
         args: [activeRouter, MAX_UINT],
       })
       const swapData = encodeFunctionData(request as any)
-      const { hash } = await buildAndSendUserOperation({
+      const { hash, userOpHash } = await buildAndSendUserOperation({
         client: publicClient,
         account: address as Address,
         factory: ADDR.hybridFactory!,
@@ -700,8 +700,8 @@ export default function DexPage() {
         ],
       })
       setBatchStatus('Waiting for a block (~12s)…')
-      const receipt = await waitForReceipt(hash)
-      setBatchStatus(receipt.success ? 'Approve + swap confirmed.' : 'Approve + swap reverted.')
+      const receipt = await waitForReceipt(hash, userOpHash)
+      setBatchStatus(receipt.success ? 'Approve + swap confirmed.' : receipt.reason ? `Approve + swap reverted: ${receipt.reason}` : 'Approve + swap reverted.')
       refresh()
     } catch (cause) {
       setBatchStatus(cause instanceof Error ? cause.message : 'Batched swap failed.')

@@ -559,10 +559,10 @@ async function loadWethPrice(): Promise<bigint | null> {
         : STABLE.nativePriceUsd8 !== undefined
           ? BigInt(STABLE.nativePriceUsd8)
           : null
-    if (!STABLE.nativeOracle) return fallback
+    if (!STABLE.tcolOracle) return fallback
     try {
       const result = (await client.readContract({
-        address: STABLE.nativeOracle,
+        address: STABLE.tcolOracle,
         abi: oracleReadAbi,
         functionName: 'latestPrice',
       })) as readonly [bigint, bigint]

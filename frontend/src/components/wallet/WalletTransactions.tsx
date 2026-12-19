@@ -33,6 +33,7 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
   const [txHash, setTxHash] = useState('')
   const [feeEstimate, setFeeEstimate] = useState('—')
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const holdInterval = useRef<ReturnType<typeof setInterval> | null>(null)
   const holdStart = useRef(0)
 
   const token = tokens.find((item) => item.address === tokenId) ?? tokens[0]
@@ -73,7 +74,7 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
       const data: Hex = token.native
         ? '0x'
         : encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [destination as Address, value] })
-      const { hash } = await buildAndSendUserOperation({
+      const { hash, userOpHash } = await buildAndSendUserOperation({
         client,
         account,
         factory: ADDR.hybridFactory,
@@ -86,11 +87,11 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
       })
       setTxHash(hash)
       setStatus('Sent. Waiting for a block (~12s)…')
-      const receipt = await waitForReceipt(hash, (attempt) => {
-        if (attempt === 1) setStatus('Waiting for a bundler bundle…')
+      const receipt = await waitForReceipt(hash, userOpHash, (attempt) => {
+        if (attempt === 1) setStatus('Waiting for chain confirmation…')
       })
       const tx = receipt.receipt?.transactionHash
-      setStatus(receipt.success ? 'Confirmed on QMS Testnet.' : 'Transaction reverted.')
+      setStatus(receipt.success ? 'Confirmed on QMS Testnet.' : receipt.reason ? `Transaction reverted: ${receipt.reason}` : 'Transaction reverted.')
       if (tx) setTxHash(tx)
       if (receipt.success) notifyWalletRefresh()
       setAmount('')
@@ -102,25 +103,34 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
     }
   }
 
+  function clearHoldTimers() {
+    if (holdTimer.current) clearTimeout(holdTimer.current)
+    if (holdInterval.current) clearInterval(holdInterval.current)
+    holdTimer.current = null
+    holdInterval.current = null
+  }
+
   function startHold() {
     if (!destination || !amount || !account || !client) return
+    clearHoldTimers()
     setError('')
     holdStart.current = Date.now()
-    const tick = setInterval(() => {
+    holdInterval.current = setInterval(() => {
       setHoldProgress(Math.min(100, ((Date.now() - holdStart.current) / HOLD_MS) * 100))
     }, 50)
     holdTimer.current = setTimeout(() => {
-      clearInterval(tick)
+      clearHoldTimers()
       setHoldProgress(100)
       void submit()
     }, HOLD_MS)
   }
 
   function cancelHold() {
-    if (holdTimer.current) clearTimeout(holdTimer.current)
-    holdTimer.current = null
+    clearHoldTimers()
     setHoldProgress(0)
   }
+
+  useEffect(() => () => clearHoldTimers(), [])
 
   return (
     <section className="card wallet-send-card">

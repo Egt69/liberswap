@@ -22,6 +22,7 @@ import { ADDR } from '../addresses'
 import { chainRpc } from '../bundler'
 import * as core from './core'
 import { requestApproval } from './approval'
+import { requestPassword } from './passwordGate'
 import { buildAndSendUserOperation } from './userOperation'
 import { smartAccountAddress } from './accountAddress'
 
@@ -71,7 +72,8 @@ async function accountsForState(state: core.PublicWalletState): Promise<Connecte
   if (!infos.length) return []
   const entries = await Promise.all(
     infos.map(async (info) => ({
-      address: await smartAccountAddress(info.ecdsaAddress as Address, info.mlPublicKeyHex as Hex),
+      address: (info.smartAccountAddress as Address | undefined) ??
+        await smartAccountAddress(info.ecdsaAddress as Address, info.mlPublicKeyHex as Hex),
       accountId: info.id,
       label: info.label,
       ecdsaOwner: info.ecdsaAddress as Address,
@@ -207,6 +209,7 @@ export const liberWalletConnector = createConnector(({ storage, emitter }) => {
             notes: ['Signing with the hybrid account. No funds move.'],
           })
           if (!approved) throw new Error('Signature request rejected.')
+          if (!(await requestPassword())) throw new Error('Password verification cancelled. Nothing was signed.')
           return hybridSignature(hash, signer.account.address)
         }
 
@@ -220,6 +223,7 @@ export const liberWalletConnector = createConnector(({ storage, emitter }) => {
             notes: ['Signing structured data with the hybrid account.'],
           })
           if (!approved) throw new Error('Signature request rejected.')
+          if (!(await requestPassword())) throw new Error('Password verification cancelled. Nothing was signed.')
           return hybridSignature(hash, signer.account.address)
         }
 

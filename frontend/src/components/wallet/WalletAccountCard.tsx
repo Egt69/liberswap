@@ -32,11 +32,16 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
   const refresh = useCallback(async () => {
     setBalance('—')
     setOwnerBalance('—')
+    setAccount(null)
+    setQr('')
     void client.getBalance({ address: ecdsaAddress }).then((value) => {
       setOwnerBalance(formatUnits(value, 18).slice(0, 10))
     }).catch(() => {})
     try {
-      const address = await smartAccountAddress(ecdsaAddress, mlPublicKeyHex)
+      const stored = wallets
+        .flatMap((wallet) => wallet.accounts)
+        .find((item) => item.id === activeAccountId)?.smartAccountAddress
+      const address = (stored as Address | undefined) ?? await smartAccountAddress(ecdsaAddress, mlPublicKeyHex)
       setAccount(address)
       const [native, dataUrl] = await Promise.all([
         client.getBalance({ address }),
@@ -47,7 +52,7 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
     } catch {
       // Keep the last known values if the RPC is temporarily unavailable.
     }
-  }, [ecdsaAddress, mlPublicKeyHex])
+  }, [ecdsaAddress, mlPublicKeyHex, wallets, activeAccountId])
 
   useEffect(() => {
     void refresh()
