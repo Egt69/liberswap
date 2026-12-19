@@ -117,6 +117,7 @@ export default function ConnectButton() {
         <div className="wallet-box">
           <span className="account-chip" title={`${address}${connector?.name ? ` · ${connector.name}` : ''}`}>
             <span className="pulse-dot" />
+            <span className="muted small">Smart account</span>
             <span className="wallet-addr">{shortAddr(address)}</span>
           </span>
           {addresses && addresses.length > 1 && (

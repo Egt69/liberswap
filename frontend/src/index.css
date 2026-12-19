@@ -1108,7 +1108,7 @@ html.light .wallet-modal-backdrop { background: rgba(24, 24, 27, 0.34); }
 
 /* Responsive */
 @media (max-width: 1100px) {
-  .network-chip { display: none; }
+  .network-chip { padding: 0 9px; font-size: 0; }
   .topbar-inner { gap: 10px; padding: 0 18px; }
   .top-nav { margin: 0 auto; }
   .nav-link { padding: 0 9px; }

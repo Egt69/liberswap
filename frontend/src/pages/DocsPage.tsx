@@ -478,7 +478,7 @@ export default function DocsPage() {
             <li><b>Signature rejected.</b> Both the ECDSA and ML-DSA-44 signatures must match the UserOperation hash. Unlock the wallet again and retry.</li>
             <li><b>Password prompt.</b> Liber Wallet asks for your local password when connecting and before every transaction. The password never leaves this browser.</li>
             <li><b>Auto-lock.</b> The lock setting is an idle timeout. It pauses while the tab is hidden and resets when you use the page.</li>
-            <li><b>Wrong network.</b> Liber Wallet only uses QMS Testnet (chain ID 19480). Other networks are not supported.</li>
+            <li><b>Wrong network.</b> Liber Wallet only uses QMS Testnet (chain ID {CHAIN_ID}). Other networks are not supported.</li>
             <li><b>Transaction pending.</b> Block times are probabilistic. Wait for the receipt instead of resending and check the hash on QMSScan.</li>
             <li><b>Token missing.</b> Paste any ERC-20 address in Swap under Advanced settings. A pool must exist for the pair to trade.</li>
             <li><b>Balance not deducted after approve.</b> Approval only grants allowance; funds move when the swap or launch confirms.</li>

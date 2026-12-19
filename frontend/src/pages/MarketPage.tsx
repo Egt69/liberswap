@@ -9,7 +9,7 @@ import { isKnownDeploymentToken } from '../lib/knownTokens'
 import TokenAvatar from '../components/TokenAvatar'
 import QwapPoolsPanel from '../components/QwapPoolsPanel'
 import { SHOW_QWAP_UI } from '../lib/ui'
-import { LEGACY_PAIRS, LEGACY_STABLES, STABLECOINS, USING_DIRECT_DATA } from '../lib/addresses'
+import { LEGACY_PAIRS, STABLECOINS, USING_DIRECT_DATA } from '../lib/addresses'
 
 type Tab = 'new' | 'trending' | 'gainers' | 'losers'
 type Tf = '5m' | '1h' | '6h' | '24h'
@@ -99,12 +99,7 @@ export default function MarketPage() {
   const navigate = useNavigate()
   const resp: any = useIndexer('/markets')
   const markets: any[] = (resp.data?.markets ?? [])
-    .filter((m: any) => {
-      if (LEGACY_PAIRS.has(String(m.pair ?? '').toLowerCase())) return false
-      const a0 = String(m.token0?.address ?? m.token0 ?? '').toLowerCase()
-      const a1 = String(m.token1?.address ?? m.token1 ?? '').toLowerCase()
-      return !LEGACY_STABLES.has(a0) && !LEGACY_STABLES.has(a1)
-    })
+    .filter((m: any) => !LEGACY_PAIRS.has(String(m.pair ?? '').toLowerCase()))
     .map((m: any) => {
       const relabel = (t: any) =>
         t && typeof t === 'object'

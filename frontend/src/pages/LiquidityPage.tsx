@@ -581,7 +581,7 @@ export default function LiquidityPage() {
         </div>
         <div className="kv">
           <span>Venue</span>
-          <b>{SHOW_QWAP_UI && pairDex === 'qwap' ? 'QWAP' : pairDex === 'liber' ? 'LiberSwap' : pairLookupDone ? 'LiberSwap (new pool)' : '-'}</b>
+          <b>{pairDex === 'qwap' ? 'QWAP' : pairDex === 'liber' ? 'LiberSwap' : pairLookupDone ? 'LiberSwap (new pool)' : '-'}</b>
         </div>
         <div className="kv">
           <span>Reserves</span>

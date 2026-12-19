@@ -122,12 +122,6 @@ export default function App() {
         </div>
       </main>
 
-      {location.pathname !== '/dex' && !location.pathname.startsWith('/market/') && (
-        <Link to="/dex" className="btn btn-primary mobile-swap-fab" aria-label="Open swap">
-          <ArrowLeftRight size={18} />
-        </Link>
-      )}
-
       <nav className="mobile-nav" aria-label="Mobile">
         {NAV.map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} className={navClass}>

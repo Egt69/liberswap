@@ -261,8 +261,9 @@ export default function FaucetPage() {
           <Gift size={20} /> Test Token Faucet
         </h2>
         <p className="muted">
-          Claim 25 kUSDC and 25 kUSDT every 6 hours per wallet. One claim-all transaction gets both available
-          tokens. These tokens have no real value. Need native QMS for gas? Use the{' '}
+          Claim {fmtUnits(amountA.data as bigint | undefined, 18)} kUSDC and{' '}
+          {fmtUnits(amountB.data as bigint | undefined, 18)} kUSDT every 6 hours per wallet. One claim-all
+          transaction gets both available tokens. These tokens have no real value. Need native QMS for gas? Use the{' '}
           <a href="https://faucet.testnet.qms.finance" target="_blank" rel="noreferrer">QMS faucet</a>.
         </p>
         {!faucet && <div className="alert alert-error">Faucet is not configured in deployments yet.</div>}

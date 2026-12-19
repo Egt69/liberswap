@@ -9,7 +9,7 @@ import {
   LineChart,
 } from 'lucide-react'
 import { CHAIN_ID, EXPLORER_URL, RPC_URL } from '../lib/chain'
-import { LEGACY_PAIRS, LEGACY_STABLES } from '../lib/addresses'
+import { LEGACY_PAIRS } from '../lib/addresses'
 import { fmtUsdCompact18 } from '../lib/format'
 import { useIndexer } from '../lib/useIndexer'
 
@@ -76,13 +76,9 @@ function LiveStat({ label, value, loading }: { label: string; value: string; loa
 export default function HomePage() {
   const marketsQ: any = useIndexer('/markets')
   const healthQ: any = useIndexer('/health')
-  const markets: any[] = (marketsQ.data?.markets ?? []).filter((m: any) => {
-    const pair = String(m.pair ?? '').toLowerCase()
-    if (LEGACY_PAIRS.has(pair)) return false
-    const a0 = String(m.token0?.address ?? m.token0 ?? '').toLowerCase()
-    const a1 = String(m.token1?.address ?? m.token1 ?? '').toLowerCase()
-    return !LEGACY_STABLES.has(a0) && !LEGACY_STABLES.has(a1)
-  })
+  const markets: any[] = (marketsQ.data?.markets ?? []).filter(
+    (m: any) => !LEGACY_PAIRS.has(String(m.pair ?? '').toLowerCase()),
+  )
   const stats = useMemo(() => {
     let liquidity = 0n
     let volume = 0n

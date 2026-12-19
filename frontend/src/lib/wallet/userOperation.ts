@@ -188,7 +188,11 @@ async function buildAndSendUserOperationImpl(args: SendArgs): Promise<{ hash: st
   const chainNonce = await readAccountNonce(client, entryPoint, account)
   const pending = pendingNonces.get(nonceKey)
   const localNonce = pending && Date.now() - pending.at < PENDING_NONCE_TTL ? pending.nonce : undefined
-  const nonce = localNonce !== undefined && localNonce > chainNonce ? localNonce : chainNonce
+  // Pending-tag reads already see mempool state; the queue below prevents
+  // concurrent sends from reusing a nonce. Do not force a cached value here,
+  // otherwise a dropped transaction would block this account for minutes.
+  void localNonce
+  const nonce = chainNonce
   const deployed = await accountDeployed(client, account)
   const factoryData: Hex = deployed
     ? '0x'
@@ -280,7 +284,11 @@ async function buildAndSendUserOperationImpl(args: SendArgs): Promise<{ hash: st
     abi: handleOpsAbi,
     functionName: 'handleOps',
     args: [[op], relayer.address],
-    gas: verificationGasLimit + callGasLimit + preVerificationGas + 100_000n,
+    gas: (() => {
+      const wanted = verificationGasLimit + callGasLimit + preVerificationGas + 100_000n
+      const ceiling = block.gasLimit > 100_000n ? block.gasLimit - 100_000n : wanted
+      return wanted > ceiling ? ceiling : wanted
+    })(),
     maxFeePerGas,
     maxPriorityFeePerGas,
   })

@@ -3,6 +3,21 @@ import { randomUUID } from 'node:crypto'
 
 const MAX_BYTES = 2 * 1024 * 1024
 const ALLOWED = new Set(['image/png', 'image/jpeg'])
+const RATE_WINDOW_MS = 10 * 60_000
+const RATE_LIMIT = 10
+const uploads = new Map<string, { count: number; resetAt: number }>()
+
+function rateLimited(req: any): boolean {
+  const ip = String(req.headers?.['x-forwarded-for'] ?? req.headers?.['x-real-ip'] ?? 'unknown').split(',')[0].trim()
+  const now = Date.now()
+  const entry = uploads.get(ip)
+  if (!entry || now > entry.resetAt) {
+    uploads.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS })
+    return false
+  }
+  entry.count += 1
+  return entry.count > RATE_LIMIT
+}
 
 type UploadBody = { contentType?: string; data?: string }
 
@@ -21,6 +36,10 @@ export default async function handler(req: any, res: any): Promise<void> {
   }
 
   try {
+    if (rateLimited(req)) {
+      res.status(429).json({ error: 'Too many logo uploads. Try again later.' })
+      return
+    }
     const token = process.env.BLOB_READ_WRITE_TOKEN
     if (!token) {
       res.status(503).json({ error: 'Logo upload is not configured. Set BLOB_READ_WRITE_TOKEN.' })

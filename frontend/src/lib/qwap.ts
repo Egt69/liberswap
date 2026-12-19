@@ -24,7 +24,7 @@ export type QwapToken = {
   decimals: number
 }
 
-export const QWAP_TOKENS: QwapToken[] = qwap.qwapTokens.map((t) => ({
+export const QWAP_TOKENS: QwapToken[] = (qwap.qwapTokens ?? []).map((t) => ({
   ...t,
   address: t.address as Address,
 }))
@@ -47,7 +47,7 @@ export type QwapPool = {
 }
 
 // Active QWAP pools on QMS Testnet. Reserves are read on-chain, never cached.
-export const QWAP_POOLS: QwapPool[] = qwap.qwapPools.map((p) => ({
+export const QWAP_POOLS: QwapPool[] = (qwap.qwapPools ?? []).map((p) => ({
   ...p,
   pair: p.pair as Address,
   a: p.a as Address,
