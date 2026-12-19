@@ -3,6 +3,7 @@ import { encodeFunctionData, type Abi, type Address } from 'viem'
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi'
 import { qmsTestnet } from './chain'
 import { activityLabel, recordActivity } from './activity'
+import { notifyWalletRefresh } from './wallet/refresh'
 import { OFFLINE_MESSAGE, waitForReceipt } from './bundler'
 
 export type TxStatus = 'idle' | 'preparing' | 'signing' | 'pending' | 'success' | 'error'
@@ -238,6 +239,7 @@ export function useTx() {
           incoming: false,
           time: Math.floor(Date.now() / 1000),
         })
+        notifyWalletRefresh()
         onSuccess?.()
         return true
       } catch (e) {
