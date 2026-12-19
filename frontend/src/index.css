@@ -767,10 +767,11 @@ html.light .wallet-visual-media .wallet-logo-light { display: block; }
 .wallet-token-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 10px; }
 .wallet-token-meta .btn { height: 24px; padding: 0 8px; font-size: 10px; }
 .wallet-address { flex: 1; min-width: 0; word-break: break-all; font-size: 12px; }
-.hold-button { position: relative; overflow: hidden; width: 100%; margin-top: 8px; }
+.hold-button { position: relative; overflow: hidden; width: 100%; margin-top: 8px; font-weight: 750; }
 .hold-fill {
   position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none;
-  background: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, transparent), var(--accent));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 55%, transparent);
   transition: width 50ms linear;
 }
 

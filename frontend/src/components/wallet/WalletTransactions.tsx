@@ -15,6 +15,7 @@ import { OFFLINE_MESSAGE } from '../../lib/bundler'
 import * as core from '../../lib/wallet/core'
 import { getTokens, subscribeTokens, type WalletToken } from '../../lib/wallet/tokens'
 import { buildAndSendUserOperation, counterfactualAddress, waitForReceipt } from '../../lib/wallet/userOperation'
+import { notifyWalletRefresh } from '../../lib/wallet/refresh'
 
 const HOLD_MS = 1200
 
@@ -91,6 +92,7 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
       const tx = receipt.receipt?.transactionHash
       setStatus(receipt.success ? 'Confirmed on QMS Testnet.' : 'Transaction reverted.')
       if (tx) setTxHash(tx)
+      if (receipt.success) notifyWalletRefresh()
       setAmount('')
       setReference('')
     } catch (cause) {
@@ -163,7 +165,7 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
         onPointerLeave={cancelHold}
       >
         <span className="hold-fill" style={{ width: `${holdProgress}%` }} />
-        Hold to send
+        {holdProgress > 0 ? `Hold to send (${Math.round(holdProgress)}%)` : 'Hold to send'}
       </button>
       {status && (
         <div>

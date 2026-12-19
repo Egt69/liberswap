@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Check, Copy, QrCode } from 'lucide-react'
+import { Check, Copy, QrCode, RefreshCw } from 'lucide-react'
 import { createPublicClient, formatUnits, http, type Address, type Hex } from 'viem'
 import { qmsTestnet, RPC_URL } from '../../lib/chain'
 import { shortAddr } from '../../lib/format'
 import { smartAccountAddress } from '../../lib/wallet/accountAddress'
+import { WALLET_REFRESH_EVENT } from '../../lib/wallet/refresh'
 import type { WalletInfo } from '../../lib/wallet/core'
 import WalletAccountManager from './WalletAccountManager'
 
@@ -28,29 +29,31 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
   const activeWallet = wallets.find((wallet) => wallet.accounts.some((item) => item.id === activeAccountId))
   const activeLabel = activeWallet?.accounts.find((item) => item.id === activeAccountId)?.label
 
-  useEffect(() => {
-    let alive = true
-    setAccount(null)
+  const refresh = useCallback(async () => {
     setBalance('—')
-    setQr('')
+    setOwnerBalance('—')
     void client.getBalance({ address: ecdsaAddress }).then((value) => {
-      if (alive) setOwnerBalance(formatUnits(value, 18).slice(0, 10))
+      setOwnerBalance(formatUnits(value, 18).slice(0, 10))
     }).catch(() => {})
-    void smartAccountAddress(ecdsaAddress, mlPublicKeyHex)
-      .then(async (address) => {
-        if (!alive) return
-        setAccount(address)
-        const [native, dataUrl] = await Promise.all([
-          client.getBalance({ address }),
-          QRCode.toDataURL(address, { width: 176, margin: 1, color: { dark: '#0a0a0c', light: '#ffffff' } }),
-        ])
-        if (!alive) return
-        setBalance(formatUnits(native, 18).slice(0, 10))
-        setQr(dataUrl)
-      })
-      .catch(() => {})
-    return () => { alive = false }
+    try {
+      const address = await smartAccountAddress(ecdsaAddress, mlPublicKeyHex)
+      setAccount(address)
+      const [native, dataUrl] = await Promise.all([
+        client.getBalance({ address }),
+        QRCode.toDataURL(address, { width: 176, margin: 1, color: { dark: '#0a0a0c', light: '#ffffff' } }),
+      ])
+      setBalance(formatUnits(native, 18).slice(0, 10))
+      setQr(dataUrl)
+    } catch {
+      // Keep the last known values if the RPC is temporarily unavailable.
+    }
   }, [ecdsaAddress, mlPublicKeyHex])
+
+  useEffect(() => {
+    void refresh()
+    window.addEventListener(WALLET_REFRESH_EVENT, refresh)
+    return () => window.removeEventListener(WALLET_REFRESH_EVENT, refresh)
+  }, [refresh])
 
   async function copy() {
     if (!account) return
@@ -81,10 +84,20 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
           <h2 style={{ margin: '2px 0 0' }}>{activeLabel ?? 'Liber Wallet'}</h2>
           {activeWallet && <span className="muted small">{activeWallet.label}</span>}
         </div>
-        <details className="wallet-qr-details account-qr">
-          <summary aria-label="Show receive QR"><QrCode size={16} /></summary>
-          {qr && <img className="wallet-qr" src={qr} alt="Receive QR code" />}
-        </details>
+        <div className="row" style={{ margin: 0, gap: 6 }}>
+          <button
+            className="btn btn-ghost icon-btn"
+            aria-label="Refresh balances"
+            title="Refresh balances"
+            onClick={() => void refresh()}
+          >
+            <RefreshCw size={16} />
+          </button>
+          <details className="wallet-qr-details account-qr">
+            <summary aria-label="Show receive QR"><QrCode size={16} /></summary>
+            {qr && <img className="wallet-qr" src={qr} alt="Receive QR code" />}
+          </details>
+        </div>
       </div>
 
       <div className="wallet-balance-row">
