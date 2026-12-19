@@ -10,11 +10,6 @@ function trimUrl(value: string | undefined): string {
   return (value ?? '').trim().replace(/\/+$/, '')
 }
 
-// Kept for compatibility with older deployments. Liber Wallet now submits
-// handleOps through the chain RPC, so no bundler process is required.
-export const BUNDLER_URL =
-  trimUrl(import.meta.env.VITE_BUNDLER_URL as string | undefined) || 'http://127.0.0.1:4337'
-
 const fallbackList = trimUrl(import.meta.env.VITE_RPC_FALLBACKS as string | undefined)
 export const RPC_FALLBACKS = Array.from(
   new Set([RPC_URL, ...fallbackList.split(',').map(trimUrl).filter(Boolean)]),
@@ -54,10 +49,6 @@ async function rpc<T>(url: string, method: string, params: unknown[]): Promise<T
   }
 }
 
-export function bundlerRpc<T>(method: string, params: unknown[]): Promise<T> {
-  return rpc<T>(BUNDLER_URL, method, params)
-}
-
 export async function chainRpc<T>(method: string, params: unknown[]): Promise<T> {
   let lastError: unknown
   for (const url of RPC_FALLBACKS) {
@@ -70,20 +61,6 @@ export async function chainRpc<T>(method: string, params: unknown[]): Promise<T>
   throw lastError instanceof Error ? lastError : new Error('All RPC endpoints failed.')
 }
 
-export type UserOperationLike = Record<string, unknown>
-
-export function supportedEntryPoints(): Promise<string[]> {
-  return bundlerRpc<string[]>('eth_supportedEntryPoints', [])
-}
-
-export function estimateUserOperationGas(op: UserOperationLike, entryPoint: string) {
-  return bundlerRpc<Record<string, string>>('eth_estimateUserOperationGas', [op, entryPoint])
-}
-
-export function sendUserOperation(op: UserOperationLike, entryPoint: string): Promise<string> {
-  return bundlerRpc<string>('eth_sendUserOperation', [op, entryPoint])
-}
-
 export type UserOperationReceipt = {
   userOpHash: string
   entryPoint: string
@@ -94,10 +71,6 @@ export type UserOperationReceipt = {
   actualGasCost: string
   actualGasUsed: string
   receipt?: { transactionHash?: string; blockNumber?: string }
-}
-
-export function getUserOperationReceipt(hash: string): Promise<UserOperationReceipt | null> {
-  return bundlerRpc<UserOperationReceipt | null>('eth_getUserOperationReceipt', [hash])
 }
 
 const entryPointEvents = parseAbi([

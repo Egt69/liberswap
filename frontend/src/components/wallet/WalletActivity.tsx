@@ -3,6 +3,7 @@ import { createPublicClient, formatUnits, http, type Address, type Hex } from 'v
 import { ADDR } from '../../lib/addresses'
 import { qmsTestnet, RPC_URL } from '../../lib/chain'
 import { counterfactualAddress } from '../../lib/wallet/userOperation'
+import * as core from '../../lib/wallet/core'
 import { explorerTx } from '../../lib/chain'
 import { readActivity } from '../../lib/activity'
 
@@ -23,7 +24,7 @@ function fetchRows(action: string, address: string): Promise<Row[]> {
   return fetch(url)
     .then((response) => response.json())
     .then((body: any) => (Array.isArray(body?.result) ? body.result : []))
-    .catch(() => [])
+    .catch(() => { throw new Error('Explorer request failed.') })
 }
 
 function shortAmount(value: string, decimals: number): string {
@@ -44,7 +45,8 @@ export default function WalletActivity({ ecdsaAddress, mlPublicKeyHex }: { ecdsa
 
   useEffect(() => {
     let alive = true
-    void counterfactualAddress(client, ADDR.hybridFactory!, ecdsaAddress, mlPublicKeyHex)
+    const stored = core.getActiveSmartAccountAddress() as Address | undefined
+    void Promise.resolve(stored ?? counterfactualAddress(client, ADDR.hybridFactory!, ecdsaAddress, mlPublicKeyHex))
       .then((address) => { if (alive) setAccount(address) })
       .catch(() => {})
     return () => { alive = false }
@@ -109,6 +111,10 @@ export default function WalletActivity({ ecdsaAddress, mlPublicKeyHex }: { ecdsa
       const rows = [...byHash.values()].sort((a, b) => b.time - a.time).slice(0, 10)
       setActivity(rows)
       setError(rows.length ? '' : 'No recent transactions.')
+    }).catch(() => {
+      if (!alive) return
+      setActivity([])
+      setError('Activity is unavailable right now.')
     })
     return () => { alive = false }
   }, [account, ecdsaAddress])

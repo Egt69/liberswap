@@ -1,6 +1,10 @@
 const BASE = process.env.BLOB_BASE_URL || 'https://7amtbq4hdciil6bq.public.blob.vercel-storage.com'
 
 export default async function handler(req: any, res: any): Promise<void> {
+  if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
+    res.status(405).end()
+    return
+  }
   const raw = String(req.query?.u ?? '')
   let target: URL
   let base: URL

@@ -25,7 +25,14 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
   const [forgetText, setForgetText] = useState('')
   const mnemonicRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => core.subscribe(() => setPrepared(core.getPendingRotation())), [])
+  useEffect(() => core.subscribe(() => {
+    setPrepared(core.getPendingRotation())
+    if (core.getState().locked && mnemonicRef.current) mnemonicRef.current.textContent = ''
+  }), [])
+
+  useEffect(() => () => {
+    if (mnemonicRef.current) mnemonicRef.current.textContent = ''
+  }, [])
 
   async function reveal() {
     setBusy(true)

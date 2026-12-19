@@ -3,6 +3,7 @@ import { createPublicClient, erc20Abi, formatUnits, http, type Address, type Hex
 import { ADDR } from '../../lib/addresses'
 import { qmsTestnet, RPC_URL } from '../../lib/chain'
 import { counterfactualAddress } from '../../lib/wallet/userOperation'
+import * as core from '../../lib/wallet/core'
 import { addToken, getErc20Tokens, removeToken, subscribeTokens, type WalletToken } from '../../lib/wallet/tokens'
 import { WALLET_REFRESH_EVENT } from '../../lib/wallet/refresh'
 
@@ -22,7 +23,8 @@ export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddr
     if (!ADDR.hybridFactory) return
     let alive = true
     const load = () => {
-      void counterfactualAddress(client, ADDR.hybridFactory!, ecdsaAddress, mlPublicKeyHex)
+      const stored = core.getActiveSmartAccountAddress() as Address | undefined
+      void Promise.resolve(stored ?? counterfactualAddress(client, ADDR.hybridFactory!, ecdsaAddress, mlPublicKeyHex))
         .then(async (account) => {
           const values = await Promise.all(
             tokens.map((token) =>

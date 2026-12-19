@@ -809,6 +809,17 @@ export async function forgetWallet(): Promise<void> {
   walletsMeta = []
   accountInfos = []
   activeMeta = { walletId: RECORD, index: 0 }
+  try {
+    for (const key of Object.keys(window.localStorage)) {
+      if (
+        key.startsWith('liberswap-activity:') ||
+        key === 'liber-wallet-custom-tokens' ||
+        key === LOCK_SETTING_KEY
+      ) window.localStorage.removeItem(key)
+    }
+  } catch {
+    // Storage is optional.
+  }
 }
 
 /**

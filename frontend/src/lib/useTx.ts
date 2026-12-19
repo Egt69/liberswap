@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { encodeFunctionData, type Abi, type Address } from 'viem'
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi'
 import { qmsTestnet } from './chain'
@@ -143,6 +143,12 @@ export function useTx() {
   const [state, setState] = useState<TxState>({ status: 'idle', message: '' })
 
   const reset = useCallback(() => setState({ status: 'idle', message: '' }), [])
+
+  useEffect(() => {
+    if (state.status !== 'success' && state.status !== 'error') return
+    const timer = setTimeout(() => setState({ status: 'idle', message: '' }), 8000)
+    return () => clearTimeout(timer)
+  }, [state.status, state.message, state.hash])
 
   const run = useCallback(
     async (call: ContractCall, onSuccess?: () => void, successMessage = 'Success.'): Promise<boolean> => {

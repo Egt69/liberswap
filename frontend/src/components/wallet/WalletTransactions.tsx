@@ -47,7 +47,8 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
   useEffect(() => {
     if (!client) return
     let alive = true
-    void counterfactualAddress(client, ADDR.hybridFactory!, ecdsaAddress, mlPublicKeyHex)
+    const stored = core.getActiveSmartAccountAddress() as Address | undefined
+    void Promise.resolve(stored ?? counterfactualAddress(client, ADDR.hybridFactory!, ecdsaAddress, mlPublicKeyHex))
       .then((address) => { if (alive) setAccount(address) })
       .catch(() => {})
     void client.getBlock({ blockTag: 'latest' }).then((block) => {
