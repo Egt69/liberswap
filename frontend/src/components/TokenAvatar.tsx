@@ -1,9 +1,12 @@
 ﻿import { useEffect, useState } from 'react'
 import { useReadContract } from 'wagmi'
-import type { Address } from 'viem'
+import { createPublicClient, http, type Address } from 'viem'
 import { launchTokenInfoAbi } from '../lib/abis'
 import { ADDR, STABLE } from '../lib/addresses'
+import { qmsTestnet, RPC_URL } from '../lib/chain'
 import { QWAP_TOKENS } from '../lib/qwap'
+
+const rpcClient = createPublicClient({ chain: qmsTestnet, transport: http(RPC_URL) })
 
 // Logos are bound to known contract addresses, never to a user-supplied
 // symbol. A launched token called "USDC" must not inherit the USDC logo.
@@ -83,6 +86,23 @@ export default function TokenAvatar({
     LOGO_CACHE.set(key, value)
     setChainLogo(value)
   }, [logoRead.data, key])
+
+  // Read the on-chain logo URL directly from RPC as well. This path does not
+  // depend on wagmi query state, so it works for every visitor.
+  useEffect(() => {
+    if (!canReadLogo) return
+    let alive = true
+    rpcClient
+      .readContract({ address: address as Address, abi: launchTokenInfoAbi, functionName: 'logoUrl' })
+      .then((value) => {
+        const url = safeLogoUrl(typeof value === 'string' ? value : undefined)
+        if (!url || !alive) return
+        LOGO_CACHE.set(key, url)
+        setChainLogo(url)
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [canReadLogo, address, key])
 
   const candidate = staticLogo || safeLogoUrl(logoUrl) || safeLogoUrl(chainLogo)
 
