@@ -28,6 +28,17 @@ for (const token of QWAP_TOKENS) {
 }
 if (STABLE.lusd) STATIC_LOGOS[STABLE.lusd.toLowerCase()] = '/tokens/lusd.png'
 
+const BLOB_BASE =
+  (import.meta.env.VITE_BLOB_BASE_URL as string | undefined) ||
+  'https://7amtbq4hdciil6bq.public.blob.vercel-storage.com'
+
+// Some clients block the external Blob host when it is embedded as an image.
+// Serving it through our own domain keeps every logo same-origin.
+function displayUrl(raw: string): string {
+  if (raw.startsWith(BLOB_BASE)) return `/api/logo?u=${encodeURIComponent(raw)}`
+  return raw
+}
+
 function safeLogoUrl(raw: string | undefined): string | undefined {
   const value = raw?.trim()
   if (!value) return undefined
@@ -112,7 +123,9 @@ export default function TokenAvatar({
   }, [candidate])
 
   const src = candidate && candidate !== failedSrc ? candidate : undefined
-  const imageSrc = retry > 0 && src ? `${src}${src.includes('?') ? '&' : '?'}retry=${retry}` : src
+  const proxied = src ? displayUrl(src) : undefined
+  const imageSrc =
+    retry > 0 && proxied ? `${proxied}${proxied.includes('?') ? '&' : '?'}retry=${retry}` : proxied
 
   if (imageSrc) {
     return (
