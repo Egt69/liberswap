@@ -33,12 +33,14 @@ type LaunchResult = {
   supply: string
   address: string
   logoUrl: string
+  preview?: string
 }
 
 type QuoteKey = 'weth' | 'kusdc'
 
 function LaunchSuccessPopup({ result, onClose }: { result: LaunchResult; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
+  const [logoFailed, setLogoFailed] = useState(false)
 
   async function copyAddress() {
     let done = false
@@ -77,7 +79,19 @@ function LaunchSuccessPopup({ result, onClose }: { result: LaunchResult; onClose
         aria-label="Token launched"
       >
         <div className="launch-success-head">
-          <TokenAvatar address={result.address} symbol={result.symbol} logoUrl={result.logoUrl} size={56} />
+          {result.preview && !logoFailed ? (
+            <img
+              className="token-logo"
+              src={result.preview}
+              alt={`${result.symbol} logo`}
+              width={56}
+              height={56}
+              style={{ width: 56, height: 56, borderRadius: 12, objectFit: 'cover' }}
+              onError={() => setLogoFailed(true)}
+            />
+          ) : (
+            <TokenAvatar address={result.address} symbol={result.symbol} logoUrl={result.logoUrl} size={56} />
+          )}
           <div className="grow">
             <div className="launch-success-title">Token launched</div>
             <div className="muted small">{result.name} ({result.symbol}) is live on QMS Testnet</div>
@@ -386,6 +400,7 @@ export default function LaunchPage() {
           supply: fmtUnits(supplyBig, decimalsNum),
           address: token,
           logoUrl: finalLogoUrl,
+          preview: logoPreview || undefined,
         })
         setShowResult(true)
       }
