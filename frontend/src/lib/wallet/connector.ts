@@ -23,6 +23,7 @@ import { chainRpc } from '../bundler'
 import * as core from './core'
 import { requestApproval } from './approval'
 import { requestPassword } from './passwordGate'
+import { getTokens } from './tokens'
 import { buildAndSendUserOperation } from './userOperation'
 import { smartAccountAddress } from './accountAddress'
 
@@ -153,10 +154,11 @@ function approvalDetails(to: Address | undefined, data: Hex | undefined) {
     const decoded = decodeFunctionData({ abi: erc20Abi, data })
     const spender = String(decoded.args[0])
     const amount = BigInt(decoded.args[1] ?? 0n)
+    const decimals = getTokens().find((token) => token.address.toLowerCase() === to.toLowerCase())?.decimals ?? 18
     return {
       token: TOKEN_SYMBOLS[to.toLowerCase()] ?? to,
       spender,
-      amount: formatUnits(amount, 18),
+      amount: formatUnits(amount, decimals),
       unlimited: amount === MAX_UINT,
     }
   } catch {

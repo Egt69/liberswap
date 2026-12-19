@@ -119,8 +119,8 @@ smart account for the actual cost, and the owner address as the gas float.
 
 ### Deploy and run
 
-The frontend is a static Vite build. Push to GitHub and import `Egt69/liberswap`
-in Vercel; `vercel.json` already sets the install command, build command and
+The frontend is a static Vite build. Push to GitHub and import your fork in
+Vercel; `vercel.json` already sets the install command, build command and
 `frontend/dist` output directory. Open the Vercel URL, create or import a wallet,
 fund the two addresses, and transact. Nothing has to run on your computer.
 

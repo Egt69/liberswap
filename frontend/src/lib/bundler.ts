@@ -4,7 +4,7 @@ import { ADDR } from './addresses'
 
 const deployment = deploymentsJson as unknown as { rpcUrl: string }
 const envRpc = (import.meta.env.VITE_RPC_URL as string | undefined) ?? ''
-const RPC_URL = (envRpc.trim() || deployment.rpcUrl).replace(/\/+$/, '')
+export const RPC_URL = (envRpc.trim() || deployment.rpcUrl).replace(/\/+$/, '')
 
 function trimUrl(value: string | undefined): string {
   return (value ?? '').trim().replace(/\/+$/, '')

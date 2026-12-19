@@ -43,7 +43,7 @@ not required for the app to work.
 
 - Chain: QMS Testnet `19480`
 - RPC: `https://rpc.testnet.qms.finance`
-- Wallets: MetaMask, Rabby, OKX Wallet, and other injected providers
+- Wallet: built-in Liber Wallet only (hybrid ECDSA + ML-DSA-44 smart account); browser extensions are hidden
 - Contract addresses: imported from `../deployments/qms-testnet.json`
 - `VITE_INDEXER_URL`: optional; when unset, market data is read directly in the
   browser

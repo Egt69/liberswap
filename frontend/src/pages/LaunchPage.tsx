@@ -5,7 +5,7 @@ import { parseUnits, zeroAddress, type Address } from 'viem'
 import { useAccount, useBalance, useReadContract } from 'wagmi'
 import { ADDR } from '../lib/addresses'
 import { erc20Abi, factoryAbi, launchFactoryAbi, wethAbi } from '../lib/abis'
-import { fmtUnits, fmtUnitsShort, parsePercentToBps, spendableBalance } from '../lib/format'
+import { fmtUnits, fmtUnitsShort, parsePercentToBps, slippageError, spendableBalance } from '../lib/format'
 import { useTx } from '../lib/useTx'
 import { explorerAddress } from '../lib/chain'
 import TokenAvatar from '../components/TokenAvatar'
@@ -300,6 +300,8 @@ export default function LaunchPage() {
   }
 
   function validateStep2(): boolean {
+    const slipErr = slippageError(slippageStr)
+    if (slipErr) { setError(slipErr); return false }
     if (!tokenLiqBig || !quoteLiqBig) { setError('Enter both liquidity amounts.'); return false }
     if (supplyBig && tokenLiqBig > supplyBig) { setError('Token liquidity cannot exceed total supply.'); return false }
     if (quoteBalance !== undefined && quoteLiqBig > quoteBalance) {
@@ -390,7 +392,6 @@ export default function LaunchPage() {
       },
     )
     if (ok) {
-      setStep(4)
       const res = await lastLaunchedRead.refetch()
       const token = res?.data as string | undefined
       if (token && token !== zeroAddress) {
@@ -412,6 +413,20 @@ export default function LaunchPage() {
     setError('')
     setLaunchResult(null)
     setShowResult(false)
+    setName('')
+    setSymbol('')
+    setSupplyStr('')
+    setDecimalsStr('18')
+    setLogoFile(null)
+    setLogoUrl('')
+    if (logoPreview.startsWith('blob:')) URL.revokeObjectURL(logoPreview)
+    setLogoPreview('')
+    setDescription('')
+    setQuoteKey('kusdc')
+    setTokenLiqStr('')
+    setQuoteLiqStr('')
+    setSlippageStr('0.5')
+    setRenounce(false)
     launchTx.reset()
     approveTx.reset()
     wrapTx.reset()
@@ -542,6 +557,7 @@ export default function LaunchPage() {
 
           <label className="field-label">Slippage tolerance (%)</label>
           <input className="input numbers" inputMode="decimal" value={slippageStr} onChange={(e) => setSlippageStr(e.target.value)} />
+          {slippageError(slippageStr) && <p className="error-text">{slippageError(slippageStr)}</p>}
 
           <label className="row" style={{ marginTop: 14 }}>
             <input type="checkbox" checked={renounce} onChange={(e) => setRenounce(e.target.checked)} />
@@ -551,7 +567,7 @@ export default function LaunchPage() {
 
           <div className="row">
             <button className="btn btn-ghost" onClick={() => setStep(1)}>Back</button>
-            <button className="btn btn-primary" onClick={() => { if (validateStep2()) setStep(3) }}>Review launch</button>
+            <button className="btn btn-primary" disabled={!factoryAddr} onClick={() => { if (validateStep2()) setStep(3) }}>Review launch</button>
           </div>
         </section>
       )}

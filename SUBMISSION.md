@@ -42,7 +42,7 @@ Example state at deployment: 1 WETH collateral and 600 lUSD debt in the deployer
 npm --prefix frontend run dev
 ```
 
-Open `http://localhost:5173`. Market data loads directly from QMS RPC and QMSScan, so no indexer is required. MetaMask, Rabby, OKX Wallet, and a generic injected wallet are supported. A testnet key belongs in the root `.env` only; it is ignored by git and never printed by the app.
+Open `http://localhost:5173`. Market data loads directly from QMS RPC and QMSScan, so no indexer is required. The app uses only the built-in Liber Wallet smart-account connector; browser extensions are hidden to avoid conflicts. A testnet key belongs in the root `.env` only; it is ignored by git and never printed by the app.
 
 To run the optional indexer anyway:
 

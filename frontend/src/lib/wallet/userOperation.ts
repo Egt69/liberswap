@@ -13,7 +13,7 @@ import {
   type PublicClient,
 } from 'viem'
 import deploymentsJson from '../../../../deployments/qms-testnet.json'
-import { waitForReceipt } from '../bundler'
+import { RPC_URL, waitForReceipt } from '../bundler'
 import { relayerAccount, signEcdsaDigest, signMlDigest } from './core'
 import { requestPassword } from './passwordGate'
 
@@ -22,7 +22,7 @@ const relayChain = defineChain({
   id: deployment.chainId,
   name: 'QMS Testnet',
   nativeCurrency: { name: 'QMS', symbol: 'QMS', decimals: 18 },
-  rpcUrls: { default: { http: [deployment.rpcUrl] } },
+  rpcUrls: { default: { http: [RPC_URL] } },
 })
 
 const entryPointAbi = parseAbi([
@@ -165,7 +165,21 @@ async function estimateInnerCallGas(
   }
 }
 
-export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash: string; userOpHash: Hex; op: PackedUserOperation }> {
+const submissionQueues = new Map<string, Promise<void>>()
+
+/** Serialize submissions per account so two rapid clicks cannot reuse a nonce. */
+export function buildAndSendUserOperation(args: SendArgs): Promise<{ hash: string; userOpHash: Hex; op: PackedUserOperation }> {
+  const key = args.account.toLowerCase()
+  const previous = submissionQueues.get(key) ?? Promise.resolve()
+  const run = previous.then(
+    () => buildAndSendUserOperationImpl(args),
+    () => buildAndSendUserOperationImpl(args),
+  )
+  submissionQueues.set(key, run.then(() => {}, () => {}))
+  return run
+}
+
+async function buildAndSendUserOperationImpl(args: SendArgs): Promise<{ hash: string; userOpHash: Hex; op: PackedUserOperation }> {
   // Every signing path goes through here. Require the local password before
   // touching chain state or building a signature.
   if (!(await requestPassword())) throw new Error('Password verification cancelled. Transaction not sent.')
@@ -259,7 +273,7 @@ export async function buildAndSendUserOperation(args: SendArgs): Promise<{ hash:
   const walletClient = createWalletClient({
     account: relayer,
     chain: relayChain,
-    transport: http(deployment.rpcUrl),
+    transport: http(RPC_URL),
   })
   const hash = await walletClient.writeContract({
     address: entryPoint,
