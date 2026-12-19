@@ -63,6 +63,7 @@ export default function TokenAvatar({
     /^0x[0-9a-f]{40}$/i.test(address)
   const [chainLogo, setChainLogo] = useState<string | undefined>(() => LOGO_CACHE.get(key))
   const [failedSrc, setFailedSrc] = useState<string>()
+  const [retry, setRetry] = useState(0)
 
   const logoRead = useReadContract({
     address: address as Address,
@@ -84,13 +85,21 @@ export default function TokenAvatar({
   }, [logoRead.data, key])
 
   const candidate = staticLogo || safeLogoUrl(logoUrl) || safeLogoUrl(chainLogo)
-  const src = candidate && candidate !== failedSrc ? candidate : undefined
 
-  if (src) {
+  useEffect(() => {
+    setRetry(0)
+    setFailedSrc(undefined)
+  }, [candidate])
+
+  const src = candidate && candidate !== failedSrc ? candidate : undefined
+  const imageSrc = retry > 0 && src ? `${src}${src.includes('?') ? '&' : '?'}retry=${retry}` : src
+
+  if (imageSrc) {
     return (
       <img
+        key={imageSrc}
         className="token-logo"
-        src={src}
+        src={imageSrc}
         alt={symbol ? `${symbol} logo` : 'Token logo'}
         title={address}
         width={size}
@@ -98,7 +107,10 @@ export default function TokenAvatar({
         style={{ width: size, height: size }}
         loading="lazy"
         referrerPolicy="no-referrer"
-        onError={() => setFailedSrc(src)}
+        onError={() => {
+          if (retry < 2) setRetry((value) => value + 1)
+          else setFailedSrc(src)
+        }}
       />
     )
   }
