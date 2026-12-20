@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { parseUnits, zeroAddress, type Address } from 'viem'
@@ -10,7 +10,7 @@ import { useTx } from '../lib/useTx'
 import { explorerAddress } from '../lib/chain'
 import TokenAvatar from '../components/TokenAvatar'
 import TxStatus from '../components/TxStatus'
-import { Check, Copy, Rocket, ShieldCheck, X } from 'lucide-react'
+import { Check, Copy, Rocket, ShieldCheck, Upload, X } from 'lucide-react'
 
 function tryParse(str: string, decimals: number): bigint | null {
   try {
@@ -135,6 +135,7 @@ export default function LaunchPage() {
   const [supplyStr, setSupplyStr] = useState('')
   const [decimalsStr, setDecimalsStr] = useState('18')
   const [logoUrl, setLogoUrl] = useState('')
+  const logoInputRef = useRef<HTMLInputElement>(null)
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState('')
   const [uploadingLogo, setUploadingLogo] = useState(false)
@@ -476,12 +477,35 @@ export default function LaunchPage() {
             <input className="input numbers" inputMode="numeric" value={decimalsStr} onChange={(e) => setDecimalsStr(e.target.value)} />
             <label className="field-label">Logo (optional, JPG or PNG, max 2 MB)</label>
             <input
-              className="input"
+              ref={logoInputRef}
               type="file"
               accept="image/png,image/jpeg"
-              disabled={uploadingLogo}
+              hidden
               onChange={(e) => pickLogo(e.target.files?.[0])}
             />
+            <button
+              type="button"
+              className="btn btn-secondary full"
+              disabled={uploadingLogo}
+              onClick={() => logoInputRef.current?.click()}
+            >
+              <Upload size={14} />
+              {logoFile
+                ? logoFile.name.length > 32 ? `${logoFile.name.slice(0, 29)}…` : logoFile.name
+                : 'Choose JPG or PNG'}
+            </button>
+            {logoFile && (
+              <button
+                type="button"
+                className="btn btn-ghost full"
+                onClick={() => {
+                  if (logoInputRef.current) logoInputRef.current.value = ''
+                  pickLogo(undefined)
+                }}
+              >
+                Remove logo
+              </button>
+            )}
             {logoPreview && (
               <img src={logoPreview} alt="Logo preview" style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 12, marginTop: 8 }} />
             )}
