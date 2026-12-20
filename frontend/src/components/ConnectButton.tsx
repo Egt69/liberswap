@@ -15,7 +15,7 @@ export default function ConnectButton() {
   const { address, addresses, isConnected, chainId, connector } = useAccount()
   const { connectors, connect, isPending, error, reset } = useConnect()
   const { disconnect } = useDisconnect()
-  const { switchChain, isPending: switching } = useSwitchChain()
+  const { switchChainAsync, isPending: switching } = useSwitchChain()
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [accountPicker, setAccountPicker] = useState<{
@@ -144,7 +144,7 @@ export default function ConnectButton() {
               disabled={switching}
               onClick={() => {
                 setSwitchError('')
-                switchChain({ chainId: qmsTestnet.id }).catch((cause) => {
+                void switchChainAsync({ chainId: qmsTestnet.id }).catch((cause: unknown) => {
                   setSwitchError(cause instanceof Error ? cause.message : 'Could not switch network.')
                 })
               }}
