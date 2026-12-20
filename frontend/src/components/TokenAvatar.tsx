@@ -28,14 +28,11 @@ for (const token of QWAP_TOKENS) {
 }
 if (STABLE.lusd) STATIC_LOGOS[STABLE.lusd.toLowerCase()] = '/tokens/lusd.png'
 
-const BLOB_BASE =
-  (import.meta.env.VITE_BLOB_BASE_URL as string | undefined) ||
-  'https://7amtbq4hdciil6bq.public.blob.vercel-storage.com'
-
-// Some clients block the external Blob host when it is embedded as an image.
-// Serving it through our own domain keeps every logo same-origin.
+// Some browsers block hotlinked images from third-party hosts. Serving every
+// remote logo through our own domain keeps the <img> same-origin.
 function displayUrl(raw: string): string {
-  if (raw.startsWith(BLOB_BASE)) return `/api/logo?u=${encodeURIComponent(raw)}`
+  if (raw.startsWith('/')) return raw
+  if (/^https?:\/\//i.test(raw)) return `/api/logo?u=${encodeURIComponent(raw)}`
   return raw
 }
 
