@@ -25,6 +25,7 @@ export default function ConnectButton() {
     isLiber: boolean
   } | null>(null)
   const [connectError, setConnectError] = useState('')
+  const [switchError, setSwitchError] = useState('')
   const promptedAccountRef = useRef<string | null>(null)
   const prevConnectedRef = useRef(isConnected)
 
@@ -36,13 +37,15 @@ export default function ConnectButton() {
   }, [isConnected, connector?.name, toast])
 
   useEffect(() => {
-    if (!accountPicker) return
+    if (!accountPicker && !open) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setAccountPicker(null)
+      if (event.key !== 'Escape') return
+      setAccountPicker(null)
+      setOpen(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [accountPicker])
+  }, [accountPicker, open])
 
   // Liber Wallet can expose several addresses. Ask which one to use instead
   // of silently taking the first one.
@@ -139,11 +142,17 @@ export default function ConnectButton() {
             <button
               className="btn btn-warn"
               disabled={switching}
-              onClick={() => switchChain({ chainId: qmsTestnet.id })}
+              onClick={() => {
+                setSwitchError('')
+                switchChain({ chainId: qmsTestnet.id }).catch((cause) => {
+                  setSwitchError(cause instanceof Error ? cause.message : 'Could not switch network.')
+                })
+              }}
             >
               Switch network
             </button>
           )}
+          {switchError && <span className="error-text small">{humanizeError(switchError)}</span>}
           <button className="btn btn-ghost btn-disconnect" onClick={() => { disconnect(); reset() }} aria-label="Disconnect">
             <LogOut size={15} />
             <span>Disconnect</span>

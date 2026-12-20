@@ -162,7 +162,7 @@ export function useTx() {
       }
       // Liber Wallet submits ERC-4337 UserOperations, not plain transactions.
       // The connector builds and signs the operation itself, so chain-level gas
-      // estimation is unnecessary and its hash must be tracked on the bundler.
+      // estimation is unnecessary and its hash is the bundle transaction hash.
       const isLiber = connector?.id === 'liberWallet'
       try {
         setState({ status: 'preparing', message: 'Preparing gas and checking the transaction...' })
@@ -210,7 +210,7 @@ export function useTx() {
         setState({
           status: 'pending',
           message: isLiber
-            ? 'UserOperation sent. Waiting for the bundler to include it...'
+            ? 'UserOperation sent. Waiting for chain confirmation...'
             : 'Transaction sent. Waiting for chain confirmation...',
           hash,
         })

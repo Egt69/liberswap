@@ -29,8 +29,9 @@ export default class ErrorBoundary extends Component<Props, State> {
             <TriangleAlert size={38} style={{ color: 'var(--danger)' }} />
             <h2 style={{ margin: '12px 0 6px' }}>Something went wrong</h2>
             <p className="muted" style={{ marginTop: 0 }}>
-              The interface hit an unexpected error. Your wallet and on-chain funds were not affected.
+              The interface hit an unexpected error. On-chain funds are not affected by this screen.
             </p>
+            <p className="muted small">Reloading clears the in-memory wallet session; you will need to unlock again.</p>
             <button className="btn btn-primary" onClick={() => window.location.reload()}>
               Reload the app
             </button>

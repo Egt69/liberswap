@@ -52,7 +52,7 @@ powershell -ExecutionPolicy Bypass -File scripts/run-indexer.ps1
 
 ## Demo in five minutes
 
-1. Landing page → **Open app** → Market: show live pairs and the lUSD/WETH row (labeled lUSD/QMS in the UI).
+1. Landing page → **Open app** → Market: show live pairs and the lUSD/WETH row (labeled LiberUSD/QMS in the UI).
 2. Swap: trade kUSDC → kUSDT, then open the lUSD link and quote QMS → lUSD.
 3. Liquidity: add and remove a small amount from kUSDC/kUSDT or lUSD/WETH.
 4. Stablecoin: show the live supply, example vault health, both testnet price feeds, and the seeded pool; deposit a little QMS, mint lUSD, repay it, and withdraw.

@@ -8,7 +8,9 @@ export default function TxStatus({ state }: { state: TxState }) {
       <div>{state.message}</div>
       {state.hash && (
         <a href={`${EXPLORER_URL}/tx/${state.hash}`} target="_blank" rel="noreferrer">
-          View on QMSScan
+          {(() => {
+            try { return `View on ${new URL(EXPLORER_URL).host}` } catch { return 'View on explorer' }
+          })()}
         </a>
       )}
     </div>

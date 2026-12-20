@@ -233,6 +233,7 @@ export default function FaucetPage() {
     (t) => t.stock !== undefined && t.amount !== undefined && t.stock < t.amount,
   )
   const readsPending = claimable.some((t) => t.stock === undefined || t.amount === undefined)
+  const readsFailed = [nextA, nextB, stockA, stockB, amountA, amountB].some((read: any) => read?.isError)
   // claimAll reverts if any token it tries to send is out of stock, so it is
   // only safe when every claimable token currently has enough balance.
   const claimAllReady =
@@ -267,6 +268,7 @@ export default function FaucetPage() {
           <a href="https://faucet.testnet.qms.finance" target="_blank" rel="noreferrer">QMS faucet</a>.
         </p>
         {!faucet && <div className="alert alert-error">Faucet is not configured in deployments yet.</div>}
+        {readsFailed && <div className="alert alert-error">Could not load faucet data. Refresh the page to retry.</div>}
         {!isConnected && <div className="alert">Connect your wallet to claim. Tokens go to the connected wallet.</div>}
         {needsGas && (
           <div className="alert alert-warn">

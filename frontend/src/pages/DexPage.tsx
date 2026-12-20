@@ -815,6 +815,9 @@ export default function DexPage() {
             value={amountStr}
             onChange={(e) => setAmountStr(e.target.value)}
           />
+          {amountStr.trim() && amountIn === null && (
+            <p className="error-text small">Enter a valid positive amount with at most {tokenIn.decimals} decimals.</p>
+          )}
           {isConnected && spendableIn !== undefined && (
             <button
               className="btn btn-ghost"
