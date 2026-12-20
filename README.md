@@ -42,7 +42,7 @@ write the new addresses back to the deployment file.
 
 ## Liber Wallet
 
-Liber Wallet is a built-in, non-custodial smart-account wallet for QMS Testnet.
+Liber Wallet is a built-in, non-custodial smart-account wallet for Liber Swap ( QMS Testnet).
 It uses ERC-4337 v0.7 with experimental hybrid ECDSA + ML-DSA-44 authorization.
 **ML-DSA-44 is the NIST FIPS 204 (final) parameter set at Category 2**, using a
 32-byte seed, 1,312-byte public key, and 2,420-byte signature. It is the **only**
