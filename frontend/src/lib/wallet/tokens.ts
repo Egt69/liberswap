@@ -1,9 +1,23 @@
-import { createPublicClient, erc20Abi, http, isAddress, type Address } from 'viem'
+import { createPublicClient, defineChain, erc20Abi, http, isAddress, type Address } from 'viem'
+import deploymentsJson from '../../../../deployments/qms-testnet.json'
 import { ADDR, STABLE } from '../addresses'
-import { qmsTestnet, RPC_URL } from '../chain'
+
+const deployment = deploymentsJson as unknown as {
+  chainId: number
+  rpcUrl: string
+}
+// Keep this module independent from lib/chain.ts: chain.ts imports the wallet
+// connector, which imports this module. A cycle here leaves qmsTestnet
+// uninitialized at import time and blanks the page.
+const qmsTestnet = defineChain({
+  id: deployment.chainId,
+  name: 'QMS Testnet',
+  nativeCurrency: { name: 'QMS', symbol: 'QMS', decimals: 18 },
+  rpcUrls: { default: { http: [deployment.rpcUrl] } },
+})
 
 const STORAGE_KEY = 'liber-wallet-custom-tokens'
-const client = createPublicClient({ chain: qmsTestnet, transport: http(RPC_URL) })
+const client = createPublicClient({ chain: qmsTestnet, transport: http(deployment.rpcUrl) })
 
 export type WalletToken = {
   address: Address
