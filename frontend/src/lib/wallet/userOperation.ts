@@ -238,13 +238,25 @@ async function buildAndSendUserOperationImpl(args: SendArgs): Promise<{ hash: st
     EXECUTE_OVERHEAD_GAS + BigInt(Math.max(calls.length - 1, 0)) * EXTRA_BATCH_CALL_OVERHEAD
 
   let callGasLimit: bigint
-  const inner = args.rawCallData ? null : await estimateInnerCallGas(client, account, calls)
-  if (inner !== null) {
-    callGasLimit = scaled(inner) + batchOverhead
+  if (args.rawCallData) {
+    // Direct calls (key rotation) are not wrapped in account.execute(), so
+    // estimate them as EntryPoint calling the account with this calldata.
+    const direct = await client.estimateGas({
+      account: entryPoint,
+      to: account,
+      value: 0n,
+      data: args.rawCallData,
+    } as any).catch(() => null)
+    callGasLimit = direct !== null ? scaled(direct) : FALLBACK_BATCH_CALL_GAS
   } else {
-    // Approve + swap is estimated with each call separately, so the swap
-    // call fails while its approval is still pending. Use a safe batch limit.
-    callGasLimit = args.calls?.length ? FALLBACK_BATCH_CALL_GAS : FALLBACK_CALL_GAS
+    const inner = await estimateInnerCallGas(client, account, calls)
+    if (inner !== null) {
+      callGasLimit = scaled(inner) + batchOverhead
+    } else {
+      // Approve + swap is estimated with each call separately, so the swap
+      // call fails while its approval is still pending. Use a safe batch limit.
+      callGasLimit = args.calls?.length ? FALLBACK_BATCH_CALL_GAS : FALLBACK_CALL_GAS
+    }
   }
   if (callGasLimit < MIN_CALL_GAS) callGasLimit = MIN_CALL_GAS
   if (callGasLimit > maxCallGas) callGasLimit = maxCallGas
