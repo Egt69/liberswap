@@ -141,6 +141,8 @@ export type SendArgs = {
   value: bigint
   data: Hex
   calls?: { target: Address; value: bigint; data: Hex }[]
+  /** Send this calldata directly as the UserOp call, without account.execute(). */
+  rawCallData?: Hex
 }
 
 async function estimateInnerCallGas(
@@ -203,7 +205,9 @@ async function buildAndSendUserOperationImpl(args: SendArgs): Promise<{ hash: st
       })
   const initCode: Hex = deployed ? '0x' : concatHex([args.factory, factoryData])
 
-  const callData = args.calls?.length
+  // Rotation methods require msg.sender == EntryPoint, so they must be the
+  // UserOp's callData itself, not wrapped inside account.execute().
+  const callData = args.rawCallData ?? (args.calls?.length
     ? encodeFunctionData({
         abi: accountAbi,
         functionName: 'executeBatch',
@@ -217,7 +221,7 @@ async function buildAndSendUserOperationImpl(args: SendArgs): Promise<{ hash: st
         abi: accountAbi,
         functionName: 'execute',
         args: [args.target, args.value, args.data],
-      })
+      }))
 
   const block = await client.getBlock({ blockTag: 'latest' })
   const baseFee = block.baseFeePerGas ?? 0n
@@ -234,7 +238,7 @@ async function buildAndSendUserOperationImpl(args: SendArgs): Promise<{ hash: st
     EXECUTE_OVERHEAD_GAS + BigInt(Math.max(calls.length - 1, 0)) * EXTRA_BATCH_CALL_OVERHEAD
 
   let callGasLimit: bigint
-  const inner = await estimateInnerCallGas(client, account, calls)
+  const inner = args.rawCallData ? null : await estimateInnerCallGas(client, account, calls)
   if (inner !== null) {
     callGasLimit = scaled(inner) + batchOverhead
   } else {

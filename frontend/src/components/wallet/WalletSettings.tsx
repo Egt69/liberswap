@@ -68,7 +68,8 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
     try {
       const state = core.getState()
       if (!state.ecdsaAddress || !state.mlPublicKeyHex) throw new Error('Wallet is locked.')
-      const account = await counterfactualAddress(client, ADDR.hybridFactory!, state.ecdsaAddress as Address, state.mlPublicKeyHex as Hex)
+      const stored = core.getActiveSmartAccountAddress() as Address | undefined
+      const account = stored ?? await counterfactualAddress(client, ADDR.hybridFactory!, state.ecdsaAddress as Address, state.mlPublicKeyHex as Hex)
       let data: Hex
       if (finalize) {
         data = encodeFunctionData({ abi: accountAbi, functionName: 'finalizeRotation' })
@@ -90,6 +91,7 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
         target: account,
         value: 0n,
         data,
+        rawCallData: data,
       })
       setStatus('Waiting for a block (~12s)…')
       const receipt = await waitForReceipt(hash, userOpHash)
