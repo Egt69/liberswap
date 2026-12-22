@@ -1291,3 +1291,5 @@ html.light .wallet-modal-backdrop { background: rgba(24, 24, 27, 0.34); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+.stat-label { white-space: normal; line-height: 1.45; }
