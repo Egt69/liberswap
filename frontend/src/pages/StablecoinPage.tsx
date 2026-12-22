@@ -441,7 +441,7 @@ export default function StablecoinPage() {
             </b>
           </div>
           <div>
-            <span>Collateral prices</span>
+            <span>Collateral prices (mock testnet feed)</span>
             <b>
               WETH {fmtUsd8(wethOracle?.[0])} · QMS {fmtUsd8(nativeOracle?.[0])}
             </b>
@@ -460,11 +460,14 @@ export default function StablecoinPage() {
           </a>
         </div>
 
-        <div className="stable-addresses">
-          <span className="numbers">LiberUSD {lusd}</span>
-          <span className="numbers">Vault {vault}</span>
-          <span className="numbers">Collateral WETH {tcol ?? '-'}</span>
-        </div>
+        <details className="details-block">
+          <summary>Contract addresses</summary>
+          <div className="stable-addresses">
+            <span className="numbers">LiberUSD {lusd}</span>
+            <span className="numbers">Vault {vault}</span>
+            <span className="numbers">Collateral WETH {tcol ?? '-'}</span>
+          </div>
+        </details>
       </section>
 
       <div className="stable-grid">

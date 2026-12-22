@@ -14,6 +14,9 @@ export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddr
   const [balances, setBalances] = useState<Record<string, string>>({})
   const [address, setAddress] = useState('')
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [reloadTick, setReloadTick] = useState(0)
   const [busy, setBusy] = useState(false)
   const [adding, setAdding] = useState(false)
 
@@ -23,6 +26,7 @@ export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddr
     if (!ADDR.hybridFactory) return
     let alive = true
     const load = () => {
+      setLoading(true)
       const stored = core.getActiveSmartAccountAddress() as Address | undefined
       void Promise.resolve(stored ?? counterfactualAddress(client, ADDR.hybridFactory!, ecdsaAddress, mlPublicKeyHex))
         .then(async (account) => {
@@ -37,8 +41,10 @@ export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddr
             next[token.address.toLowerCase()] = formatUnits(values[index], token.decimals).slice(0, 10)
           })
           setBalances(next)
+          setLoadError(false)
         })
-        .catch(() => {})
+        .catch(() => { if (alive) setLoadError(true) })
+        .finally(() => { if (alive) setLoading(false) })
     }
     load()
     window.addEventListener(WALLET_REFRESH_EVENT, load)
@@ -46,7 +52,7 @@ export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddr
       alive = false
       window.removeEventListener(WALLET_REFRESH_EVENT, load)
     }
-  }, [tokens, ecdsaAddress, mlPublicKeyHex])
+  }, [tokens, ecdsaAddress, mlPublicKeyHex, reloadTick])
 
   async function submit() {
     setBusy(true)
@@ -89,11 +95,29 @@ export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddr
         </div>
       )}
 
+      {loadError && (
+        <div className="state-note" role="alert" style={{ marginBottom: 10 }}>
+          <span>Token balances could not be loaded from the QMS RPC.</span>
+          <button className="btn btn-secondary" onClick={() => setReloadTick((v) => v + 1)}>Retry</button>
+        </div>
+      )}
+
+      {tokens.length === 0 ? (
+        <div className="empty-state">
+          <b>No tokens tracked yet</b>
+          <span>Add a token contract address and its balance will show up here.</span>
+          <button className="btn btn-secondary" onClick={() => setAdding(true)}>+ Add token</button>
+        </div>
+      ) : (
       <div className="wallet-balances">
         {tokens.map((token) => (
           <div className="stat-card wallet-token-card" key={token.address}>
             <span className="stat-label">{token.symbol}</span>
-            <b className="stat-value">{balances[token.address.toLowerCase()] ?? '—'}</b>
+            {loading && balances[token.address.toLowerCase()] === undefined ? (
+              <div className="skeleton" style={{ height: 22, width: '60%', marginTop: 6 }} aria-label="Loading balance" />
+            ) : (
+              <b className="stat-value">{balances[token.address.toLowerCase()] ?? '—'}</b>
+            )}
             <div className="wallet-token-meta">
               <span className="numbers">{token.address.slice(0, 8)}…{token.address.slice(-6)}</span>
               {token.source === 'custom' && (
@@ -103,6 +127,7 @@ export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddr
           </div>
         ))}
       </div>
+      )}
     </section>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { createPublicClient, formatUnits, http, type Address, type Hex } from 'viem'
 import { ADDR } from '../../lib/addresses'
 import { qmsTestnet, RPC_URL } from '../../lib/chain'
@@ -41,7 +42,8 @@ function shortAmount(value: string, decimals: number): string {
 export default function WalletActivity({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddress: Address; mlPublicKeyHex: Hex }) {
   const [account, setAccount] = useState<Address | null>(null)
   const [activity, setActivity] = useState<Activity[]>([])
-  const [error, setError] = useState('')
+  const [status, setStatus] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading')
+  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -55,6 +57,7 @@ export default function WalletActivity({ ecdsaAddress, mlPublicKeyHex }: { ecdsa
   useEffect(() => {
     if (!account) return
     let alive = true
+    setStatus('loading')
     const entryPoint = String(ADDR.entryPointV07 ?? '').toLowerCase()
     Promise.all([
       fetchRows('tokentx', account),
@@ -110,19 +113,40 @@ export default function WalletActivity({ ecdsaAddress, mlPublicKeyHex }: { ecdsa
 
       const rows = [...byHash.values()].sort((a, b) => b.time - a.time).slice(0, 10)
       setActivity(rows)
-      setError(rows.length ? '' : 'No recent transactions.')
+      setStatus(rows.length ? 'ready' : 'empty')
     }).catch(() => {
       if (!alive) return
       setActivity([])
-      setError('Activity is unavailable right now.')
+      setStatus('error')
     })
     return () => { alive = false }
-  }, [account, ecdsaAddress])
+  }, [account, ecdsaAddress, reloadTick])
 
   return (
     <section className="card">
       <h2>Activity</h2>
-      {error && <p className="muted small">{error}</p>}
+      {status === 'loading' && (
+        <div aria-label="Loading activity">
+          <div className="skeleton" style={{ height: 16, marginBottom: 8 }} />
+          <div className="skeleton" style={{ height: 16, width: '72%' }} />
+        </div>
+      )}
+      {status === 'empty' && (
+        <div className="empty-state">
+          <b>No transactions yet</b>
+          <span>Claim testnet QMS, then make your first swap — it will appear here.</span>
+          <span className="row" style={{ margin: 0 }}>
+            <Link className="btn btn-secondary" to="/faucet">Get testnet QMS</Link>
+            <Link className="btn btn-ghost" to="/dex">Open swap</Link>
+          </span>
+        </div>
+      )}
+      {status === 'error' && (
+        <div className="state-note" role="alert">
+          <span>Activity could not be loaded from the explorer right now.</span>
+          <button className="btn btn-secondary" onClick={() => setReloadTick((v) => v + 1)}>Retry</button>
+        </div>
+      )}
       {activity.map((item) => (
         <div className="list-row" key={item.hash}>
           <span className="numbers">{item.incoming ? 'Incoming' : 'Outgoing'} · {item.label}</span>

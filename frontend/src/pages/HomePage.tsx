@@ -60,18 +60,39 @@ function bigOrZero(value: unknown): bigint {
   }
 }
 
-function LiveStat({ label, value, loading }: { label: string; value: string; loading: boolean }) {
+function LiveStat({ label, value, loading, error }: { label: string; value: string; loading: boolean; error?: boolean }) {
   return (
     <div className="stat-card">
       <span className="stat-label">{label}</span>
       {loading ? (
-        <div className="skeleton" style={{ height: 25, width: '72%', marginTop: 8 }} />
+        <div className="skeleton" style={{ height: 25, width: '72%', marginTop: 8 }} aria-label="Loading" />
       ) : (
-        <b key={value} className="stat-value tick">{value}</b>
+        <b key={value} className="stat-value tick">{error ? '—' : value}</b>
       )}
     </div>
   )
 }
+
+const STEPS = [
+  {
+    to: '/wallet',
+    title: 'Create your wallet',
+    description: 'One 24-word phrase gives you two addresses: an owner that pays gas and a smart account that holds your assets. No extension needed.',
+    cta: 'Create wallet',
+  },
+  {
+    to: '/faucet',
+    title: 'Get testnet tokens',
+    description: 'Claim free QMS from the faucet. Keep about 0.05 QMS on the owner address for gas; the smart account repays it.',
+    cta: 'Open faucet',
+  },
+  {
+    to: '/dex',
+    title: 'Make your first swap',
+    description: 'Trade in a LiberSwap pool, then try liquidity or minting LiberUSD. Everything is testnet-only and free to try.',
+    cta: 'Open swap',
+  },
+]
 
 export default function HomePage() {
   const marketsQ: any = useIndexer('/markets')
@@ -118,14 +139,23 @@ export default function HomePage() {
             </Link>
           </div>
           <div className="home-stats" aria-label="Live network statistics">
-            <LiveStat label="Total liquidity (testnet mock)" value={stats.liquidity} loading={marketsQ.isLoading} />
-            <LiveStat label="24h volume (testnet)" value={stats.volume} loading={marketsQ.isLoading} />
-            <LiveStat label="Pairs" value={stats.pairs} loading={marketsQ.isLoading} />
-            <LiveStat label="Latest block" value={block ? `#${block}` : '—'} loading={healthQ.isLoading} />
+            <LiveStat label="Total liquidity (testnet mock)" value={stats.liquidity} loading={marketsQ.isLoading} error={marketsQ.isError} />
+            <LiveStat label="24h volume (testnet)" value={stats.volume} loading={marketsQ.isLoading} error={marketsQ.isError} />
+            <LiveStat label="Pairs" value={stats.pairs} loading={marketsQ.isLoading} error={marketsQ.isError} />
+            <LiveStat label="Latest block" value={block ? `#${block}` : '—'} loading={healthQ.isLoading} error={healthQ.isError} />
           </div>
-          <p className="muted small">
-            USD values use mock testnet prices and are not real market value.
-          </p>
+          {marketsQ.isError ? (
+            <div className="state-note" role="alert">
+              <span>Live stats could not be loaded. The app still works — check your connection and try again.</span>
+              <button className="btn btn-secondary" onClick={() => { void marketsQ.refetch(); void healthQ.refetch() }}>
+                Retry
+              </button>
+            </div>
+          ) : (
+            <p className="muted small">
+              USD values use mock testnet prices and are not real market value.
+            </p>
+          )}
           <div className="home-facts">
             <div>
               <span>Network</span>
@@ -176,6 +206,25 @@ export default function HomePage() {
             funds.
           </p>
         </aside>
+      </section>
+
+      <section className="getting-started" aria-label="Getting started">
+        <h2>New here? Start in three steps</h2>
+        <p className="muted small" style={{ margin: 0 }}>
+          Free on QMS Testnet. No real funds, no extension, nothing to install.
+        </p>
+        <div className="steps-grid">
+          {STEPS.map((step, i) => (
+            <Link key={step.to} to={step.to} className="step-card">
+              <span className="step-num" aria-hidden="true">{i + 1}</span>
+              <h3>{step.title}</h3>
+              <p>{step.description}</p>
+              <span className="module-link">
+                {step.cta} <ArrowUpRight size={12} />
+              </span>
+            </Link>
+          ))}
+        </div>
       </section>
 
       <section className="home-modules" aria-label="LiberSwap modules">

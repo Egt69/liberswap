@@ -1052,11 +1052,18 @@ export default function DexPage() {
         <div className="muted small">Indexed volume counts both sides of each swap.</div>
         <h3>Recent swaps</h3>
         {!pairAddr ? (
-          <p className="muted">No pool selected for this pair yet.</p>
+          <div className="empty-state">
+            <b>No pool for this pair yet</b>
+            <span>Pick tokens that share a direct pool above, or create the pool by adding liquidity.</span>
+            <Link className="btn btn-secondary" to={`/liquidity?tokenA=${inAddr}&tokenB=${outAddr}`}>Add liquidity</Link>
+          </div>
         ) : SHOW_QWAP_UI && pairDex === 'qwap' ? (
           <p className="muted">QWAP pools are external. Recent swaps are only indexed for LiberSwap pools.</p>
         ) : recentSwaps.length === 0 ? (
-          <p className="muted">No swaps recorded for this pair yet.</p>
+          <div className="empty-state">
+            <b>No swaps yet for this pair</b>
+            <span>Be the first to trade it — swaps will be listed here as they happen.</span>
+          </div>
         ) : (
           <div className="list">
             {recentSwaps.map((s: any, i: number) => {

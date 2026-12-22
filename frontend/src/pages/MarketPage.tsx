@@ -425,14 +425,26 @@ export default function MarketPage() {
               {!resp.isLoading && resp.isError && (
                 <tr>
                   <td colSpan={visibleCols.length + 3}>
-                    <div className="alert alert-warn" style={{ margin: 12 }}>
-                      Market data could not be loaded. Check the RPC and QMSScan connection, then try again.
+                    <div className="state-note" role="alert" style={{ margin: 12 }}>
+                      <span>Market data could not be loaded. Check your connection, then try again.</span>
+                      <button className="btn btn-secondary" onClick={() => void resp.refetch()}>Retry</button>
                     </div>
                   </td>
                 </tr>
               )}
               {!resp.isLoading && !resp.isError && rows.length === 0 && (
-                <tr><td colSpan={visibleCols.length + 3}><div className="muted" style={{ padding: 18 }}>No pairs match these filters.</div></td></tr>
+                <tr><td colSpan={visibleCols.length + 3}>
+                  <div className="empty-state" style={{ margin: 12 }}>
+                    <b>No pairs match these filters</b>
+                    <span>Try a different search, or clear the filters to see every pair.</span>
+                    <button
+                      className="btn btn-secondary"
+                      onClick={() => { setSearch(''); setMinLiq(''); setMinVol(''); setMaxAge('any') }}
+                    >
+                      Clear search and filters
+                    </button>
+                  </div>
+                </td></tr>
               )}
               {rows.map((m: any, i: number) => {
                 const win = m.windows?.[tf] ?? {}

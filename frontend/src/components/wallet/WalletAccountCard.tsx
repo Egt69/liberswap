@@ -24,12 +24,14 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
   const [balance, setBalance] = useState('—')
   const [ownerBalance, setOwnerBalance] = useState('—')
   const [qr, setQr] = useState('')
+  const [loadError, setLoadError] = useState(false)
   const [copied, setCopied] = useState(false)
   const [copiedOwner, setCopiedOwner] = useState(false)
   const activeWallet = wallets.find((wallet) => wallet.accounts.some((item) => item.id === activeAccountId))
   const activeLabel = activeWallet?.accounts.find((item) => item.id === activeAccountId)?.label
 
   const refresh = useCallback(async () => {
+    setLoadError(false)
     setBalance('—')
     setOwnerBalance('—')
     setAccount(null)
@@ -50,7 +52,9 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
       setBalance(formatUnits(native, 18).slice(0, 10))
       setQr(dataUrl)
     } catch {
-      // Keep the last known values if the RPC is temporarily unavailable.
+      // RPC temporarily unavailable: say so and offer a retry instead of
+      // leaving blank balances with no explanation.
+      setLoadError(true)
     }
   }, [ecdsaAddress, mlPublicKeyHex, wallets, activeAccountId])
 
@@ -107,10 +111,32 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
 
       <div className="wallet-balance-row">
         <div>
-          <span className="wallet-balance numbers">{balance}</span>
-          <span className="stat-label">QMS</span>
+          {balance === '—' && !loadError ? (
+            <div className="skeleton" style={{ height: 28, width: 120 }} aria-label="Loading balance" />
+          ) : (
+            <>
+              <span className="wallet-balance numbers">{balance}</span>
+              <span className="stat-label">QMS</span>
+            </>
+          )}
         </div>
         <span className="badge badge-info">Hybrid PQ</span>
+      </div>
+
+      {loadError && (
+        <div className="state-note" role="alert" style={{ marginTop: 10 }}>
+          <span>Balances could not be loaded from the QMS RPC. Your funds are unaffected.</span>
+          <button className="btn btn-secondary" onClick={() => void refresh()}>Retry</button>
+        </div>
+      )}
+
+      <div className="two-address">
+        <b>One phrase. Two addresses.</b>
+        <p>
+          Your <b>smart account</b> holds your assets — deposit QMS and tokens there. Your{' '}
+          <b>owner address</b> submits transactions and pays gas up front (keep about 0.05 QMS on
+          it; the smart account repays the gas). Both come from the same recovery phrase.
+        </p>
       </div>
 
       <div className="kv wallet-account-address">
@@ -131,6 +157,14 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
           </button>
         </span>
       </div>
+      {ownerBalance !== '—' && Number(ownerBalance) < 0.05 && (
+        <div className="state-note" style={{ marginTop: 10 }}>
+          <span>
+            Owner gas float is low ({ownerBalance} QMS). Send about 0.05 QMS to the owner address
+            so transactions can be submitted.
+          </span>
+        </div>
+      )}
       <button className="btn btn-secondary full" onClick={() => void copy()}>
         <Copy size={14} /> {copied ? 'Copied' : 'Copy address'}
       </button>
