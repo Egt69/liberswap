@@ -28,6 +28,7 @@ const META_STORE = 'meta'
 const RECORD = 'primary'
 const ML_LABEL = 'liber-wallet/ml-dsa-44/v1'
 const ML_SALT = 'liber-wallet'
+const PENDING_ROTATION_KEY = 'pendingRotation'
 
 type EncryptedPayload = {
   version: 1
@@ -54,6 +55,27 @@ export type WalletAccount = {
    * Persisted so unlock re-derives the rotated keys, not the originals.
    */
   rotationCount?: number
+  /**
+   * Derivation scheme of the active rotated keys. 'legacy' = HD index
+   * `index + rotationCount` (pre-v2 rotations, collides across accounts);
+   * 'v2' = HKDF namespace unique per (index, rotationCount). New rotations
+   * are always v2; legacy only remains so already-rotated accounts unlock.
+   */
+  rotationScheme?: 'legacy' | 'v2'
+}
+
+export type RotationScheme = 'legacy' | 'v2'
+
+/** Non-secret pending-rotation metadata persisted across lock/reload. */
+export type PendingRotationInfo = {
+  walletId: string
+  index: number
+  targetRotationCount: number
+  scheme: 'v2'
+  ecdsaAddress: string
+  mlPublicKeyHex: string
+  smartAccountAddress?: string
+  scheduledAt?: number
 }
 
 export type WalletInfo = {
@@ -67,6 +89,7 @@ type Session = {
   walletId: string
   index: number
   rotationCount: number
+  rotationScheme?: RotationScheme
   ecdsaKey: Uint8Array
   mlSeed: Uint8Array
   mlPublicKey: Uint8Array
@@ -202,6 +225,20 @@ async function writeMeta(key: string, value: unknown): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const transaction = db.transaction(META_STORE, 'readwrite')
       transaction.objectStore(META_STORE).put(value, key)
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(new Error('Wallet settings could not be saved.'))
+    })
+  } finally {
+    db.close()
+  }
+}
+
+async function deleteMeta(key: string): Promise<void> {
+  const db = await openDb()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(META_STORE, 'readwrite')
+      transaction.objectStore(META_STORE).delete(key)
       transaction.oncomplete = () => resolve()
       transaction.onerror = () => reject(new Error('Wallet settings could not be saved.'))
     })
@@ -366,13 +403,45 @@ function keySlot(index: number, rotationCount: number): { keyIndex: number; mlLa
   return { keyIndex, mlLabel: `${ML_LABEL}/rotation-${keyIndex}` }
 }
 
-async function deriveForAccount(seed: Uint8Array, index: number, rotationCount: number): Promise<DerivedAccount> {
+const SECP256K1_ORDER = BigInt('0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141')
+
+/**
+ * v2 rotation keys: HKDF namespace unique per (account index, rotationCount),
+ * fully separate from HD account keys, so rotations can never collide with
+ * another account or another rotation (C-2).
+ */
+async function deriveRotationV2(seed: Uint8Array, index: number, rotationCount: number): Promise<DerivedAccount> {
+  let ecdsaKey: Uint8Array | null = null
+  for (let counter = 0; counter < 256 && !ecdsaKey; counter += 1) {
+    const info = `liber-wallet/rotation/v2/${index}/${rotationCount}/ecdsa${counter ? `/${counter}` : ''}`
+    const candidate = hkdf(sha256, seed, encoder.encode(ML_SALT), encoder.encode(info), 32)
+    const scalar = BigInt(bytesToHex(candidate))
+    if (scalar > 0n && scalar < SECP256K1_ORDER) ecdsaKey = candidate
+    else wipe(candidate)
+  }
+  if (!ecdsaKey) throw new Error('Key derivation failed.')
+  const ecdsaAddress = privateKeyToAccount(bytesToHex(ecdsaKey)).address
+  const mlLabel = `${ML_LABEL}/rotation-v2/${index}/${rotationCount}`
+  const mlSeed = hkdf(sha256, seed, encoder.encode(ML_SALT), encoder.encode(mlLabel), 32)
+  const mlPublicKey = await pqRequest('keygen', mlSeed)
+  return { ecdsaKey, mlSeed, mlPublicKey, ecdsaAddress }
+}
+
+async function deriveForAccount(
+  seed: Uint8Array,
+  index: number,
+  rotationCount: number,
+  scheme: RotationScheme = 'legacy',
+): Promise<DerivedAccount> {
+  if (rotationCount <= 0) return deriveAccount(seed, index, mlLabelFor(index))
+  if (scheme === 'v2') return deriveRotationV2(seed, index, rotationCount)
   const slot = keySlot(index, rotationCount)
   return deriveAccount(seed, slot.keyIndex, slot.mlLabel)
 }
 
-function storedRotationCount(walletId: string, index: number): number {
-  return accountInfos.find((item) => item.id === accountId(walletId, index))?.rotationCount ?? 0
+function storedRotation(walletId: string, index: number): { count: number; scheme: RotationScheme } {
+  const item = accountInfos.find((entry) => entry.id === accountId(walletId, index))
+  return { count: item?.rotationCount ?? 0, scheme: item?.rotationScheme ?? 'legacy' }
 }
 
 async function sessionFromMnemonic(
@@ -380,12 +449,13 @@ async function sessionFromMnemonic(
   walletId: string,
   index: number,
   rotationCount = 0,
+  scheme: RotationScheme = 'legacy',
 ): Promise<Session> {
   if (!validateMnemonic(mnemonic, wordlist)) throw new Error('Invalid recovery phrase.')
   const seed = await mnemonicToSeed(mnemonic, '')
   try {
-    const derived = await deriveForAccount(seed, index, rotationCount)
-    return { seed, walletId, index, rotationCount, ...derived }
+    const derived = await deriveForAccount(seed, index, rotationCount, scheme)
+    return { seed, walletId, index, rotationCount, rotationScheme: rotationCount > 0 ? scheme : undefined, ...derived }
   } catch (error) {
     wipe(seed)
     throw error
@@ -405,6 +475,7 @@ function accountInfo(source: Session | DerivedAccount, walletId: string, index: 
     // refreshing public data or it would be recomputed from rotated keys.
     smartAccountAddress: existing?.smartAccountAddress,
     rotationCount: existing?.rotationCount ?? 0,
+    rotationScheme: existing?.rotationScheme,
   }
 }
 
@@ -416,7 +487,8 @@ async function refreshAccountInfos(seed: Uint8Array, walletId: string, count: nu
     if (index === active && session) {
       infos.push(accountInfo(session, walletId, index))
     } else {
-      const derived = await deriveForAccount(seed, index, storedRotationCount(walletId, index))
+      const stored = storedRotation(walletId, index)
+      const derived = await deriveForAccount(seed, index, stored.count, stored.scheme)
       infos.push(accountInfo(derived, walletId, index))
       wipe(derived.ecdsaKey)
       wipe(derived.mlSeed)
@@ -480,21 +552,47 @@ export type PublicWalletState = {
 export async function prepareRotation(password: string): Promise<{ ecdsaAddress: string; mlPublicKeyHex: `0x${string}` }> {
   touch()
   if (!session) throw new Error('Wallet is locked.')
-  const payload = await readPayload(session.walletId)
+  const boundWalletId = session.walletId
+  const boundIndex = session.index
+  const payload = await readPayload(boundWalletId)
   if (!payload) throw new Error('No wallet found on this device.')
   const mnemonic = await decryptMnemonic(payload, password)
   const seed = await mnemonicToSeed(mnemonic, '')
   try {
+    // H-3: the pending rotation is bound to the account active at prepare
+    // time; refuse if the session moved while deriving.
+    if (!session || session.walletId !== boundWalletId || session.index !== boundIndex) {
+      throw new Error('Account changed while preparing rotation. Start again on the intended account.')
+    }
     const targetRotationCount = session.rotationCount + 1
-    const derived = await deriveForAccount(seed, session.index, targetRotationCount)
+    const derived = await deriveForAccount(seed, boundIndex, targetRotationCount, 'v2')
+    if (pendingRotation) {
+      wipe(pendingRotation.seed)
+      wipe(pendingRotation.ecdsaKey)
+      wipe(pendingRotation.mlSeed)
+      wipe(pendingRotation.mlPublicKey)
+    }
     pendingRotation = {
       seed,
-      walletId: session.walletId,
-      index: session.index,
+      walletId: boundWalletId,
+      index: boundIndex,
       rotationCount: session.rotationCount,
+      rotationScheme: 'v2',
       targetRotationCount,
       ...derived,
     }
+    // C-1: persist non-secret metadata so finalize survives the 1-hour
+    // on-chain delay, auto-lock, and page reloads.
+    const info: PendingRotationInfo = {
+      walletId: boundWalletId,
+      index: boundIndex,
+      targetRotationCount,
+      scheme: 'v2',
+      ecdsaAddress: derived.ecdsaAddress,
+      mlPublicKeyHex: bytesToHex(derived.mlPublicKey),
+      smartAccountAddress: getActiveSmartAccountAddress(),
+    }
+    await writeMeta(PENDING_ROTATION_KEY, info)
     return { ecdsaAddress: derived.ecdsaAddress, mlPublicKeyHex: bytesToHex(derived.mlPublicKey) }
   } catch (error) {
     wipe(seed)
@@ -510,8 +608,61 @@ export function getPendingRotation(): { ecdsaAddress: string; mlPublicKeyHex: `0
   }
 }
 
-export function finalizeRotationLocal(smartAccount?: string): void {
-  if (!pendingRotation || !session) throw new Error('No pending rotation.')
+/** Persisted pending-rotation metadata, if a rotation was prepared/scheduled. */
+export async function getPendingRotationInfo(): Promise<PendingRotationInfo | null> {
+  try {
+    const info = await readMeta<PendingRotationInfo>(PENDING_ROTATION_KEY)
+    if (!info || typeof info.walletId !== 'string' || typeof info.index !== 'number') return null
+    return info
+  } catch {
+    return null
+  }
+}
+
+/** Record that scheduleRotation succeeded on-chain (called after its receipt). */
+export async function markRotationScheduled(smartAccount: string): Promise<void> {
+  const info = await getPendingRotationInfo()
+  if (!info) return
+  if (session && (session.walletId !== info.walletId || session.index !== info.index)) {
+    throw new Error('Pending rotation belongs to a different account.')
+  }
+  await writeMeta(PENDING_ROTATION_KEY, { ...info, smartAccountAddress: smartAccount, scheduledAt: Date.now() })
+}
+
+export async function finalizeRotationLocal(smartAccount?: string): Promise<void> {
+  if (!session) throw new Error('Wallet is locked.')
+  let pending = pendingRotation
+  let rederived: DerivedAccount | null = null
+  if (!pending) {
+    // C-1 recovery path: in-memory pending is gone (lock/reload during the
+    // 1-hour delay) but persisted metadata remains; re-derive target keys.
+    const info = await getPendingRotationInfo()
+    if (!info) throw new Error('No pending rotation.')
+    if (info.walletId !== session.walletId || info.index !== session.index) {
+      throw new Error('Pending rotation belongs to a different account. Switch to that account to finalize.')
+    }
+    rederived = await deriveForAccount(session.seed, info.index, info.targetRotationCount, info.scheme)
+    if (rederived.ecdsaAddress.toLowerCase() !== info.ecdsaAddress.toLowerCase()) {
+      wipe(rederived.ecdsaKey)
+      wipe(rederived.mlSeed)
+      wipe(rederived.mlPublicKey)
+      throw new Error('Pending rotation keys do not match the scheduled owner.')
+    }
+    pending = {
+      seed: session.seed,
+      walletId: info.walletId,
+      index: info.index,
+      rotationCount: session.rotationCount,
+      rotationScheme: info.scheme,
+      targetRotationCount: info.targetRotationCount,
+      smartAccountAddress: info.smartAccountAddress,
+      ...rederived,
+    }
+  }
+  // H-3: never install one account's rotation keys into another account.
+  if (pending.walletId !== session.walletId || pending.index !== session.index) {
+    throw new Error('Pending rotation belongs to a different account. Switch to that account to finalize.')
+  }
   const previous = {
     ecdsaKey: session.ecdsaKey,
     mlSeed: session.mlSeed,
@@ -520,12 +671,13 @@ export function finalizeRotationLocal(smartAccount?: string): void {
   const id = accountId(session.walletId, session.index)
   // The deployed CREATE2 address is bound to the initial key pair and never
   // changes when the account's stored owner keys are rotated.
-  const deployedAddress = smartAccount ?? session.smartAccountAddress
-  session.ecdsaKey = pendingRotation.ecdsaKey
-  session.mlSeed = pendingRotation.mlSeed
-  session.mlPublicKey = pendingRotation.mlPublicKey
-  session.ecdsaAddress = pendingRotation.ecdsaAddress
-  session.rotationCount = pendingRotation.targetRotationCount
+  const deployedAddress = smartAccount ?? pending.smartAccountAddress ?? session.smartAccountAddress
+  session.ecdsaKey = pending.ecdsaKey
+  session.mlSeed = pending.mlSeed
+  session.mlPublicKey = pending.mlPublicKey
+  session.ecdsaAddress = pending.ecdsaAddress
+  session.rotationCount = pending.targetRotationCount
+  session.rotationScheme = 'v2'
   session.smartAccountAddress = deployedAddress
   wipe(previous.ecdsaKey)
   wipe(previous.mlSeed)
@@ -538,11 +690,17 @@ export function finalizeRotationLocal(smartAccount?: string): void {
           mlPublicKeyHex: bytesToHex(session!.mlPublicKey),
           smartAccountAddress: deployedAddress ?? item.smartAccountAddress,
           rotationCount: session!.rotationCount,
+          rotationScheme: 'v2' as const,
         }
       : item,
   )
-  pendingRotation = null
-  void persistMeta()
+  if (pendingRotation) {
+    // Pending seed is a separate copy; the session keeps its own.
+    wipe(pendingRotation.seed)
+    pendingRotation = null
+  }
+  await persistMeta()
+  await deleteMeta(PENDING_ROTATION_KEY)
   touch()
   notify()
 }
@@ -670,7 +828,7 @@ export async function addAccount(label?: string): Promise<WalletAccount> {
   walletsMeta = walletsMeta.map((item) => (item.id === session!.walletId ? { ...item, count: index + 1 } : item))
   accountInfos = [...accountInfos.filter((item) => item.id !== info.id), info]
   const previous = session
-  session = { ...session, ...derived, index, rotationCount: 0, smartAccountAddress: undefined }
+  session = { ...session, ...derived, index, rotationCount: 0, rotationScheme: undefined, smartAccountAddress: undefined }
   if (previous) {
     wipe(previous.ecdsaKey)
     wipe(previous.mlSeed)
@@ -692,10 +850,17 @@ export async function selectAccount(account: string | WalletAccount): Promise<vo
   if (walletId !== session.walletId) throw new Error('Unlock that wallet before using its addresses.')
   if (!Number.isInteger(index) || index < 0) throw new Error('Unknown address.')
   if (index === session.index) return
-  const rotationCount = storedRotationCount(session.walletId, index)
-  const derived = await deriveForAccount(session.seed, index, rotationCount)
+  const stored = storedRotation(session.walletId, index)
+  const derived = await deriveForAccount(session.seed, index, stored.count, stored.scheme)
   const previous = session
-  session = { ...session, ...derived, index, rotationCount, smartAccountAddress: undefined }
+  session = {
+    ...session,
+    ...derived,
+    index,
+    rotationCount: stored.count,
+    rotationScheme: stored.count > 0 ? stored.scheme : undefined,
+    smartAccountAddress: undefined,
+  }
   if (previous) {
     wipe(previous.ecdsaKey)
     wipe(previous.mlSeed)
@@ -715,7 +880,7 @@ export async function switchWallet(walletId: string, password: string): Promise<
   const mnemonic = await decryptMnemonic(payload, password)
   const wallet = walletsMeta.find((item) => item.id === walletId)!
   const stored = accountInfos.find((item) => item.id === accountId(walletId, 0))
-  const derived = await sessionFromMnemonic(mnemonic, walletId, 0, stored?.rotationCount ?? 0)
+  const derived = await sessionFromMnemonic(mnemonic, walletId, 0, stored?.rotationCount ?? 0, stored?.rotationScheme ?? 'legacy')
   const previous = session
   clearActiveSession()
   session = derived
@@ -764,10 +929,11 @@ export async function recoverRotatedKeys(expectedOwner: string): Promise<boolean
   const expected = expectedOwner.toLowerCase()
   if (session.ecdsaAddress.toLowerCase() === expected) return true
   for (let rotationCount = 1; rotationCount <= 16; rotationCount += 1) {
-    const derived = await deriveForAccount(session.seed, session.index, rotationCount)
+    for (const scheme of ['legacy', 'v2'] as const) {
+    const derived = await deriveForAccount(session.seed, session.index, rotationCount, scheme)
     if (derived.ecdsaAddress.toLowerCase() === expected) {
       const previous = session
-      session = { ...session, ...derived, rotationCount }
+      session = { ...session, ...derived, rotationCount, rotationScheme: scheme }
       wipe(previous.ecdsaKey)
       wipe(previous.mlSeed)
       wipe(previous.mlPublicKey)
@@ -779,6 +945,7 @@ export async function recoverRotatedKeys(expectedOwner: string): Promise<boolean
               ecdsaAddress: session!.ecdsaAddress,
               mlPublicKeyHex: bytesToHex(session!.mlPublicKey),
               rotationCount,
+              rotationScheme: scheme,
             }
           : item,
       )
@@ -790,6 +957,7 @@ export async function recoverRotatedKeys(expectedOwner: string): Promise<boolean
     wipe(derived.ecdsaKey)
     wipe(derived.mlSeed)
     wipe(derived.mlPublicKey)
+    }
   }
   return false
 }
@@ -803,7 +971,7 @@ export async function unlock(password: string): Promise<PublicWalletState> {
   const mnemonic = await decryptMnemonic(payload, password)
   const index = Math.min(activeMeta.index, Math.max(wallet.count - 1, 0))
   const stored = accountInfos.find((item) => item.id === accountId(wallet.id, index))
-  const derived = await sessionFromMnemonic(mnemonic, wallet.id, index, stored?.rotationCount ?? 0)
+  const derived = await sessionFromMnemonic(mnemonic, wallet.id, index, stored?.rotationCount ?? 0, stored?.rotationScheme ?? 'legacy')
   const previous = session
   clearActiveSession()
   session = derived
@@ -826,6 +994,8 @@ export async function unlock(password: string): Promise<PublicWalletState> {
 }
 
 function clearActiveSession(): void {
+  // In-memory pending keys are wiped on lock, but persisted pending-rotation
+  // metadata intentionally survives so finalize can re-derive after unlock.
   clearLockTimer()
   if (session) {
     wipe(session.seed)
@@ -902,6 +1072,7 @@ export function clearPendingMnemonic(): void {
 
 export async function forgetWallet(): Promise<void> {
   lock()
+  // Clears both stores, including persisted pending-rotation metadata.
   await deleteAllWallets()
   walletsMeta = []
   accountInfos = []

@@ -18,6 +18,7 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
   const [minutes, setMinutes] = useState(core.getLockMinutes())
   const [password, setPassword] = useState('')
   const [prepared, setPrepared] = useState(core.getPendingRotation())
+  const [pendingInfo, setPendingInfo] = useState<core.PendingRotationInfo | null>(null)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -25,10 +26,15 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
   const [forgetText, setForgetText] = useState('')
   const mnemonicRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => core.subscribe(() => {
-    setPrepared(core.getPendingRotation())
-    if (core.getState().locked && mnemonicRef.current) mnemonicRef.current.textContent = ''
-  }), [])
+  useEffect(() => {
+    const refreshPending = () => { void core.getPendingRotationInfo().then(setPendingInfo).catch(() => {}) }
+    refreshPending()
+    return core.subscribe(() => {
+      setPrepared(core.getPendingRotation())
+      refreshPending()
+      if (core.getState().locked && mnemonicRef.current) mnemonicRef.current.textContent = ''
+    })
+  }, [])
 
   useEffect(() => () => {
     if (mnemonicRef.current) mnemonicRef.current.textContent = ''
@@ -97,8 +103,12 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
       const receipt = await waitForReceipt(hash, userOpHash)
       if (!receipt.success) throw new Error(receipt.reason ? `Rotation reverted: ${receipt.reason}` : 'Rotation transaction reverted.')
       if (finalize) {
-        core.finalizeRotationLocal(account)
+        await core.finalizeRotationLocal(account)
         setPrepared(null)
+        setPendingInfo(null)
+      } else {
+        await core.markRotationScheduled(account)
+        setPendingInfo(await core.getPendingRotationInfo())
       }
       setStatus(finalize ? 'Keys rotated.' : 'Rotation scheduled. Finalize after 1 hour.')
     } catch (cause) {
@@ -179,8 +189,16 @@ export default function WalletSettings({ theme, onToggleTheme, ecdsaAddress, mlP
         Prepare new keys
       </button>
       {prepared && <p className="muted small numbers">New ECDSA owner: {prepared.ecdsaAddress}</p>}
+      {!prepared && pendingInfo && (
+        <p className="muted small numbers">
+          Pending rotation saved: new ECDSA owner {pendingInfo.ecdsaAddress}.
+          {pendingInfo.scheduledAt
+            ? ' Scheduled on-chain; finalize after the 1-hour delay.'
+            : ' Schedule it, then finalize after the 1-hour delay.'}
+        </p>
+      )}
       <button className="btn btn-primary" disabled={busy || !prepared} onClick={() => void submitRotation(false)}>Schedule rotation</button>
-      <button className="btn btn-secondary" disabled={busy} onClick={() => void submitRotation(true)}>Finalize rotation</button>
+      <button className="btn btn-secondary" disabled={busy || (!prepared && !pendingInfo)} onClick={() => void submitRotation(true)}>Finalize rotation</button>
       {status && <p className="muted small">{status}</p>}
       {error && <p className="error-text">{error}</p>}
     </section>

@@ -37,6 +37,13 @@ export default function WalletAccountManager({ wallets, activeAccountId, onCreat
     let alive = true
     for (const account of wallets.flatMap((wallet) => wallet.accounts)) {
       if (!account.ecdsaAddress || !account.mlPublicKeyHex) continue
+      // H-4: deployed address is bound to the initial keys; after rotation,
+      // recomputing from current keys yields a different (wrong) address.
+      if (account.smartAccountAddress) {
+        const stored = account.smartAccountAddress as Address
+        setAddresses((current) => current[account.id] === stored ? current : { ...current, [account.id]: stored })
+        continue
+      }
       void smartAccountAddress(account.ecdsaAddress as Address, account.mlPublicKeyHex as `0x${string}`)
         .then((address) => {
           if (!alive) return
