@@ -758,6 +758,13 @@ html.light .wallet-visual-media .wallet-logo-light { display: block; }
   overflow-wrap: anywhere; word-break: break-word;
 }
 .sign-approval .error-text { margin-top: 10px; line-height: 1.5; }
+.sign-message {
+  margin: 8px 0 0; padding: 8px; border-radius: 6px;
+  background: var(--input-bg); color: var(--fg);
+  font-size: 11px; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 160px; overflow: auto;
+}
 .wallet-tx {
   display: grid; grid-template-columns: minmax(280px, 1fr) minmax(340px, 1.2fr) minmax(240px, 0.9fr);
   gap: 16px; align-items: start; width: 100%; max-width: 1140px; margin: 0 auto;

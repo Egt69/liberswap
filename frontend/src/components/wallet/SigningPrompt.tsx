@@ -49,6 +49,24 @@ export default function SigningPrompt() {
         {request.amount && <div className="kv"><span>Amount</span><b className="numbers">{compactAmount(request.amount)}</b></div>}
         {request.fee && <div className="kv"><span>Estimated fee</span><b className="numbers">{compactFee(request.fee)}</b></div>}
 
+        {request.call && (
+          <div className="sign-approval">
+            <div className="row"><ShieldCheck size={16} /><b>{request.call.functionName}</b></div>
+            <div className="sign-approval-detail">
+              {request.call.details.map((line, index) => (
+                <span key={index} style={{ gridColumn: '1 / -1' }} className="numbers">{line}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {request.message && (
+          <div className="sign-approval">
+            <div className="row"><AlertTriangle size={16} /><b>Data being signed</b></div>
+            <pre className="sign-message">{request.message}</pre>
+          </div>
+        )}
+
         {request.approval && (
           <div className={`sign-approval${request.approval.unlimited ? ' danger' : ''}`}>
             <div className="row">

@@ -74,12 +74,19 @@ The longer script and known limitations are in [`DEMO_NOTES.md`](DEMO_NOTES.md).
 - Everything is testnet software with no monetary value and no audit
 - The two lUSD price feeds are administrator-managed testnet feeds, not market prices; the deployer can change them
 - Market history, candles, and volume work without an indexer through QMSScan. The optional indexer reduces latency and keeps a private database, but it is not required for the Vercel deployment.
-- Vercel and Cloudflare Pages configurations are included; the public URL is added after deployment
+- The app is deployed at https://liberswap.vercel.app (wallet entry: https://liberswap.vercel.app/wallet)
 - The frontend bundle is not route-split yet
 
-## Next milestones
+## Verifiable identity
 
-- Independent review of the Vault and liquidation math
-- A production-grade oracle design with multiple independent feeds
-- Route-level code splitting and a permanent public deployment
-- More launch and liquidity analytics in the optional indexer
+- X: https://x.com/CryptoYef
+- Live demo: https://liberswap.vercel.app/
+- Wallet entry: https://liberswap.vercel.app/wallet
+
+## 90-day plan (dated)
+
+- **2026-12-22 → 2027-01-20 (days 1–30):** independent review of Vault and liquidation math; finish the fresh-wallet demo flow; label all USD values as testnet mock values.
+- **2027-01-21 → 2027-02-19 (days 31–60):** design a production-grade oracle with multiple independent feeds; remove mock-price displays from the public UI; expand signing-prompt decoding.
+- **2027-02-20 → 2027-03-22 (days 61–90):** route-level code splitting, deployment hardening, more launch/liquidity analytics in the optional indexer, and documentation aligned with code.
+
+This is a plan, not a claim that the work is complete or audited.

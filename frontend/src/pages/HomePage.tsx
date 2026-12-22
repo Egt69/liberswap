@@ -118,11 +118,14 @@ export default function HomePage() {
             </Link>
           </div>
           <div className="home-stats" aria-label="Live network statistics">
-            <LiveStat label="Total liquidity" value={stats.liquidity} loading={marketsQ.isLoading} />
-            <LiveStat label="24h volume" value={stats.volume} loading={marketsQ.isLoading} />
+            <LiveStat label="Total liquidity (testnet mock)" value={stats.liquidity} loading={marketsQ.isLoading} />
+            <LiveStat label="24h volume (testnet)" value={stats.volume} loading={marketsQ.isLoading} />
             <LiveStat label="Pairs" value={stats.pairs} loading={marketsQ.isLoading} />
             <LiveStat label="Latest block" value={block ? `#${block}` : '—'} loading={healthQ.isLoading} />
           </div>
+          <p className="muted small">
+            USD values use mock testnet prices and are not real market value.
+          </p>
           <div className="home-facts">
             <div>
               <span>Network</span>

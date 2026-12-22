@@ -13,6 +13,7 @@ import {
   hashTypedData,
   hexToBytes,
   http,
+  parseAbi,
   toHex,
   type Address,
   type Hex,
@@ -166,6 +167,54 @@ function approvalDetails(to: Address | undefined, data: Hex | undefined) {
   }
 }
 
+const callAbi = parseAbi([
+  'function transfer(address to, uint256 value)',
+  'function approve(address spender, uint256 value)',
+  'function swapExactETHForTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline)',
+  'function swapExactTokensForETH(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline)',
+  'function swapExactTokensForTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline)',
+])
+
+function tokenAmount(address: string, value: bigint): string {
+  if (value === MAX_UINT) return 'Unlimited'
+  const decimals = getTokens().find((token) => token.address.toLowerCase() === address.toLowerCase())?.decimals ?? 18
+  return formatUnits(value, decimals)
+}
+
+function describeCall(to: Address | undefined, data: Hex, value: bigint): { functionName: string; details: string[] } {
+  const details: string[] = []
+  if (!to) return { functionName: 'Unknown call', details: ['No target address'] }
+  try {
+    const decoded = decodeFunctionData({ abi: callAbi, data })
+    const args = decoded.args as readonly unknown[]
+    if (decoded.functionName === 'transfer') {
+      details.push(`To ${String(args[0])}`)
+      details.push(`Amount ${tokenAmount(to, (args[1] as bigint | undefined) ?? 0n)}`)
+    } else if (decoded.functionName === 'approve') {
+      details.push(`Spender ${String(args[0])}`)
+      details.push(`Amount ${tokenAmount(to, (args[1] as bigint | undefined) ?? 0n)}`)
+    } else if (decoded.functionName.startsWith('swap')) {
+      const nativeIn = decoded.functionName === 'swapExactETHForTokens'
+      const minOut = ((nativeIn ? args[0] : args[1]) as bigint | undefined) ?? 0n
+      const path = (nativeIn ? args[1] : args[2]) as string[] | undefined
+      const recipient = String((nativeIn ? args[2] : args[3]) ?? '')
+      const deadline = String((nativeIn ? args[3] : args[4]) ?? '')
+      details.push(`Minimum out ${tokenAmount(path?.[path.length - 1] ?? to, minOut)}`)
+      details.push(`Recipient ${recipient}`)
+      details.push(`Path ${path?.map((p) => p.slice(0, 8)).join(' → ') ?? '—'}`)
+      details.push(`Deadline ${deadline}`)
+    } else {
+      details.push(`Selector ${data.slice(0, 10)}`)
+      details.push(`Calldata ${(data.length - 2) / 2} bytes`)
+    }
+  } catch {
+    details.push(`Selector ${data.slice(0, 10)}`)
+    details.push(`Calldata ${(data.length - 2) / 2} bytes`)
+  }
+  if (value > 0n) details.push(`Value ${formatUnits(value, 18)} QMS`)
+  return { functionName: 'Contract call', details }
+}
+
 export const liberWalletConnector = createConnector(({ storage, emitter }) => {
   const store = storage as Store | undefined
   connectorStore = store
@@ -208,6 +257,7 @@ export const liberWalletConnector = createConnector(({ storage, emitter }) => {
           const approved = await requestApproval({
             action: 'Sign message',
             destination: signer.account.address,
+            message: message.length > 800 ? `${message.slice(0, 800)}…` : message,
             notes: ['Signing with the hybrid account. No funds move.'],
           })
           if (!approved) throw new Error('Signature request rejected.')
@@ -217,12 +267,18 @@ export const liberWalletConnector = createConnector(({ storage, emitter }) => {
 
         if (method === 'eth_signTypedData_v4') {
           const typed = typeof args[1] === 'string' ? JSON.parse(args[1]) : args[1]
+          const domainChain = typed?.domain?.chainId
+          if (domainChain !== undefined && BigInt(domainChain) !== BigInt(CHAIN_ID)) {
+            throw new Error(`Typed-data chainId ${domainChain} does not match QMS Testnet (${CHAIN_ID}).`)
+          }
           const signer = await signerFor(String(args[0] ?? liberActiveAddress() ?? ''))
           const hash = hashTypedData(typed)
+          const rawTyped = JSON.stringify(typed, null, 2)
           const approved = await requestApproval({
             action: 'Sign typed data',
             destination: signer.account.address,
-            notes: ['Signing structured data with the hybrid account.'],
+            message: rawTyped.length > 1200 ? `${rawTyped.slice(0, 1200)}…` : rawTyped,
+            notes: [`Domain chainId: ${domainChain ?? 'not set'} (expected ${CHAIN_ID}).`],
           })
           if (!approved) throw new Error('Signature request rejected.')
           if (!(await requestPassword())) throw new Error('Password verification cancelled. Nothing was signed.')
@@ -241,6 +297,7 @@ export const liberWalletConnector = createConnector(({ storage, emitter }) => {
             amount: `${formatUnits(value, 18)} QMS`,
             fee: await feeText(),
             approval: approvalDetails(to, data),
+            call: describeCall(to, data, value),
             notes: [`Sending from ${signer.account.label}. Submitted as one UserOperation.`],
           })
           if (!approved) throw new Error('Transaction rejected.')

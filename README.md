@@ -21,6 +21,9 @@ LiberSwap is a working DeFi application on QMS Testnet:
 - **Frontend** — Swap, Liquidity, Market, Token, Stablecoin, Launch, Faucet,
   Wallet, Docs, and Disclaimer pages in a responsive React application.
 
+Live demo: https://liberswap.vercel.app/ (wallet: https://liberswap.vercel.app/wallet).
+Maintainer on X: https://x.com/CryptoYef.
+
 Related docs: [`SUBMISSION.md`](SUBMISSION.md) for the program submission summary,
 [`DEMO_NOTES.md`](DEMO_NOTES.md) for the demo script and limitations,
 [`MAINNET_CHECKLIST.md`](MAINNET_CHECKLIST.md) for mainnet readiness, and

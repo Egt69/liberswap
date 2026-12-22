@@ -8,6 +8,10 @@ export type SigningRequest = {
   amount?: string
   fee?: string
   approval?: { token: string; spender: string; amount: string; unlimited: boolean }
+  /** Raw message for personal_sign, or JSON for eth_signTypedData_v4. */
+  message?: string
+  /** Human-readable decoded transaction call details. */
+  call?: { functionName: string; details: string[] }
   notes: string[]
 }
 
