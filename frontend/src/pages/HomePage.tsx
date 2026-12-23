@@ -12,6 +12,7 @@ import { CHAIN_ID, EXPLORER_URL, RPC_URL } from '../lib/chain'
 import { LEGACY_PAIRS } from '../lib/addresses'
 import { fmtUsdCompact18 } from '../lib/format'
 import { useIndexer } from '../lib/useIndexer'
+import { FaqAccordion, HOME_FAQ } from '../components/Faq'
 
 const MODULES = [
   {
@@ -225,6 +226,16 @@ export default function HomePage() {
             </Link>
           ))}
         </div>
+      </section>
+
+      <section className="faq-section" aria-label="Frequently asked questions">
+        <div className="faq-section-head">
+          <h2>Frequently asked questions</h2>
+          <Link to="/faq" className="faq-all-link">
+            View all questions <ArrowUpRight size={12} />
+          </Link>
+        </div>
+        <FaqAccordion items={HOME_FAQ} />
       </section>
 
       <section className="home-modules" aria-label="LiberSwap modules">

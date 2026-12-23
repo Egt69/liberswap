@@ -12,6 +12,7 @@ import FaucetPage from './pages/FaucetPage'
 import StablecoinPage from './pages/StablecoinPage'
 import BrandLogo from './components/BrandLogo'
 import DocsPage from './pages/DocsPage'
+import FaqPage from './pages/FaqPage'
 import DisclaimerPage from './pages/DisclaimerPage'
 import NotFoundPage from './pages/NotFoundPage'
 import WalletPage from './pages/WalletPage'
@@ -34,6 +35,8 @@ function SiteFooter() {
     <footer className="footer">
       <span>LiberSwap is a testnet experiment. Never use real funds.</span>
       <span className="footer-links">
+        <Link to="/faq">FAQ</Link>
+        <span aria-hidden="true">·</span>
         <Link to="/docs">Docs</Link>
         <span aria-hidden="true">·</span>
         <Link to="/disclaimer">Disclaimer</Link>
@@ -84,6 +87,9 @@ export default function App() {
                 <span>{label}</span>
               </NavLink>
             ))}
+            <NavLink to="/faq" className={navClass}>
+              <span>FAQ</span>
+            </NavLink>
           </nav>
 
           <div className="wallet-box">
@@ -115,6 +121,7 @@ export default function App() {
             <Route path="/stablecoin" element={<StablecoinPage />} />
             <Route path="/launch" element={<LaunchPage />} />
             <Route path="/faucet" element={<FaucetPage />} />
+            <Route path="/faq" element={<FaqPage />} />
             <Route path="/docs" element={<DocsPage />} />
             <Route path="/disclaimer" element={<DisclaimerPage />} />
             <Route path="*" element={<NotFoundPage />} />
