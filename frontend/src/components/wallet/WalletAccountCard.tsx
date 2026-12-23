@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Check, Copy, QrCode, RefreshCw } from 'lucide-react'
+import { ArrowRight, Check, Copy, QrCode, RefreshCw, X } from 'lucide-react'
 import { createPublicClient, formatUnits, http, type Address, type Hex } from 'viem'
 import { qmsTestnet, RPC_URL } from '../../lib/chain'
 import { shortAddr } from '../../lib/format'
 import { smartAccountAddress } from '../../lib/wallet/accountAddress'
-import { WALLET_REFRESH_EVENT } from '../../lib/wallet/refresh'
+import { notifyWalletRefresh, WALLET_REFRESH_EVENT } from '../../lib/wallet/refresh'
+import {
+  executeOwnerSweep,
+  MIN_SWEEP_AMOUNT,
+  OWNER_GAS_FLOAT,
+  quoteOwnerSweep,
+  type OwnerSweepQuote,
+} from '../../lib/wallet/ownerSweep'
 import type { WalletInfo } from '../../lib/wallet/core'
 import WalletAccountManager from './WalletAccountManager'
 
@@ -23,6 +30,10 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
   const [account, setAccount] = useState<Address | null>(null)
   const [balance, setBalance] = useState('—')
   const [ownerBalance, setOwnerBalance] = useState('—')
+  const [ownerWei, setOwnerWei] = useState<bigint | null>(null)
+  const [sweepQuote, setSweepQuote] = useState<OwnerSweepQuote | null>(null)
+  const [sweepState, setSweepState] = useState<'idle' | 'quoting' | 'confirm' | 'sending' | 'done' | 'error'>('idle')
+  const [sweepError, setSweepError] = useState('')
   const [qr, setQr] = useState('')
   const [loadError, setLoadError] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -34,9 +45,11 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
     setLoadError(false)
     setBalance('—')
     setOwnerBalance('—')
+    setOwnerWei(null)
     setAccount(null)
     setQr('')
     void client.getBalance({ address: ecdsaAddress }).then((value) => {
+      setOwnerWei(value)
       setOwnerBalance(formatUnits(value, 18).slice(0, 10))
     }).catch(() => {})
     try {
@@ -83,6 +96,51 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
     } catch {
       setCopiedOwner(false)
     }
+  }
+
+  const excessWei = ownerWei !== null && ownerWei > OWNER_GAS_FLOAT + MIN_SWEEP_AMOUNT
+    ? ownerWei - OWNER_GAS_FLOAT
+    : null
+
+  async function openSweep() {
+    if (!account) return
+    setSweepState('quoting')
+    setSweepError('')
+    try {
+      const quote = await quoteOwnerSweep(client, ecdsaAddress, account)
+      if (!quote) {
+        setSweepState('error')
+        setSweepError('There is not enough excess QMS on the owner address to move after keeping the 0.05 QMS gas float and network fee.')
+        return
+      }
+      setSweepQuote(quote)
+      setSweepState('confirm')
+    } catch {
+      setSweepState('error')
+      setSweepError('The transfer could not be quoted from the QMS RPC. Your funds are unaffected. Please try again.')
+    }
+  }
+
+  async function confirmSweep() {
+    if (!sweepQuote) return
+    setSweepState('sending')
+    setSweepError('')
+    try {
+      await executeOwnerSweep(client, sweepQuote)
+      setSweepState('done')
+      notifyWalletRefresh()
+      void refresh()
+    } catch (error) {
+      setSweepState('error')
+      setSweepError(error instanceof Error ? error.message : 'The transfer failed. Your QMS stayed on the owner address.')
+    }
+  }
+
+  function closeSweep() {
+    if (sweepState === 'sending' || sweepState === 'quoting') return
+    setSweepState('idle')
+    setSweepQuote(null)
+    setSweepError('')
   }
 
   return (
@@ -165,6 +223,30 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
           </span>
         </div>
       )}
+      {excessWei !== null && account && (
+        <>
+          <div className="state-note" style={{ marginTop: 10 }}>
+            <span>
+              The owner address holds more than its 0.05 QMS gas float. Move the excess to your
+              smart account, where your assets live.
+            </span>
+          </div>
+          <button
+            className="btn btn-primary full"
+            style={{ marginTop: 10 }}
+            disabled={sweepState === 'quoting' || sweepState === 'sending'}
+            onClick={() => void openSweep()}
+          >
+            {sweepState === 'quoting' ? 'Preparing…' : <>Move to smart account <ArrowRight size={14} /></>}
+          </button>
+        </>
+      )}
+      {sweepState === 'error' && !sweepQuote && (
+        <div className="state-note" role="alert" style={{ marginTop: 10 }}>
+          <span>{sweepError}</span>
+          <button className="btn btn-secondary" onClick={() => setSweepState('idle')}>Dismiss</button>
+        </div>
+      )}
       <button className="btn btn-secondary full" onClick={() => void copy()}>
         <Copy size={14} /> {copied ? 'Copied' : 'Copy address'}
       </button>
@@ -172,6 +254,68 @@ export default function WalletAccountCard({ ecdsaAddress, mlPublicKeyHex, wallet
         Open testnet faucet
       </a>
       <WalletAccountManager wallets={wallets} activeAccountId={activeAccountId} onCreatedWallet={onCreatedWallet} />
+      {(sweepState === 'confirm' || sweepState === 'sending' || sweepState === 'done' || (sweepState === 'error' && sweepQuote)) && sweepQuote && (
+        <div className="wallet-modal-backdrop" role="presentation" onClick={closeSweep}>
+          <div
+            className="wallet-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Move QMS to smart account"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="wallet-modal-head">
+              <span className="modal-title">Move to smart account</span>
+              <button className="btn btn-ghost icon-btn" aria-label="Close" onClick={closeSweep} disabled={sweepState === 'sending'}>
+                <X size={16} />
+              </button>
+            </div>
+            {sweepState === 'done' ? (
+              <>
+                <p>
+                  Moved <b>{formatUnits(sweepQuote.amount, 18).slice(0, 12)} QMS</b> to your smart account.
+                  The owner kept its 0.05 QMS gas float.
+                </p>
+                <button className="btn btn-primary full" onClick={closeSweep}>Done</button>
+              </>
+            ) : (
+              <>
+                <p>
+                  Move <b>{formatUnits(sweepQuote.amount, 18).slice(0, 12)} QMS</b> from your owner address to
+                  your smart account. The owner keeps its 0.05 QMS gas float, and the network fee
+                  (at most {formatUnits(sweepQuote.maxGasCost, 18).slice(0, 12)} QMS) is reserved before the
+                  amount is calculated.
+                </p>
+                <div className="kv wallet-account-address">
+                  <span>From (owner)</span>
+                  <b className="numbers" title={sweepQuote.from}>{shortAddr(sweepQuote.from)}</b>
+                </div>
+                <div className="kv wallet-account-address">
+                  <span>To (smart account)</span>
+                  <b className="numbers" title={sweepQuote.to}>{shortAddr(sweepQuote.to)}</b>
+                </div>
+                {sweepState === 'error' && (
+                  <div className="state-note" role="alert" style={{ marginTop: 10 }}>
+                    <span>{sweepError}</span>
+                  </div>
+                )}
+                <div className="row" style={{ marginTop: 14, gap: 8 }}>
+                  <button className="btn btn-secondary" style={{ flex: 1 }} onClick={closeSweep} disabled={sweepState === 'sending'}>
+                    Cancel
+                  </button>
+                  <button
+                    className="btn btn-primary"
+                    style={{ flex: 1 }}
+                    onClick={() => void confirmSweep()}
+                    disabled={sweepState === 'sending'}
+                  >
+                    {sweepState === 'sending' ? 'Moving…' : 'Confirm move'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   )
 }

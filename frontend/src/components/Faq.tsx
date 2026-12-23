@@ -92,9 +92,11 @@ export const FAQ_GROUPS: FaqGroup[] = [
               and write down your 24-word recovery phrase on paper. Never share it with anyone.
             </li>
             <li>
-              <b>Get testnet tokens.</b> Claim from the faucet. Send a little QMS to your owner
-              address for gas (about 0.05 QMS is enough to start), and keep the rest in your smart
-              account.
+              <b>Get testnet tokens.</b> Claim native QMS from the official QMS faucet to your{' '}
+              <b>owner address</b>, not the smart account: the faucet sends with a fixed gas limit
+              that is too low for contract accounts, so claims to the smart account fail. Then use{' '}
+              <b>Move to smart account</b> in Liber Wallet to move the excess over, keeping about
+              0.05 QMS on the owner for gas.
             </li>
             <li>
               <b>Make your first swap.</b> Pick a pair on the DEX, enter an amount, review the
@@ -136,7 +138,10 @@ export const FAQ_GROUPS: FaqGroup[] = [
             About <b>0.05 QMS</b> is a good float. The owner pays gas first and the smart account
             repays it, so the float mostly sustains itself. If the owner runs dry, transactions
             will fail even if your smart account has plenty of balance — top the owner up from the
-            faucet or from your smart account.
+            faucet or from your smart account. Claim native QMS from the official QMS faucet to
+            the owner address, because claims to the smart account fail on the faucet's fixed gas
+            limit; afterwards, <b>Move to smart account</b> in Liber Wallet moves everything above
+            the float to your smart account.
           </p>
         ),
       },
