@@ -1377,10 +1377,11 @@ html.light .wallet-modal-backdrop { background: rgba(24, 24, 27, 0.34); }
       transparent 70%
     );
   }
+  /* light theme needs a stronger tint or the glow vanishes on white cards */
   html.light .spotlight::before {
     background: radial-gradient(
       260px circle at var(--mx, 50%) var(--my, 50%),
-      color-mix(in srgb, var(--accent) 8%, transparent),
+      color-mix(in srgb, var(--accent) 17%, transparent),
       transparent 70%
     );
   }
@@ -1396,6 +1397,13 @@ html.light .wallet-modal-backdrop { background: rgba(24, 24, 27, 0.34); }
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     mask-composite: exclude;
+  }
+  html.light .spotlight::after {
+    background: radial-gradient(
+      180px circle at var(--mx, 50%) var(--my, 50%),
+      color-mix(in srgb, var(--accent) 58%, transparent),
+      transparent 70%
+    );
   }
   .spotlight:hover::before,
   .spotlight:hover::after { opacity: 1; }
