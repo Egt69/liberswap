@@ -313,7 +313,7 @@ export const HOME_FAQ: FaqItem[] = FAQ_GROUPS.flatMap((group) =>
   group.items.filter((item) => item.featured),
 )
 
-export function FaqAccordion({ items }: { items: FaqItem[] }) {
+export function FaqAccordion({ items, spotlight = false }: { items: FaqItem[]; spotlight?: boolean }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const baseId = useId()
 
@@ -324,7 +324,7 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
         const buttonId = `${baseId}-q-${i}`
         const panelId = `${baseId}-a-${i}`
         return (
-          <div key={item.question} className={`faq-item${open ? ' open' : ''}`}>
+          <div key={item.question} className={`faq-item${open ? ' open' : ''}${spotlight ? ' spotlight' : ''}`}>
             <h3 className="faq-question">
               <button
                 type="button"

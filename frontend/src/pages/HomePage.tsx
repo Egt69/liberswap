@@ -13,6 +13,7 @@ import { LEGACY_PAIRS } from '../lib/addresses'
 import { fmtUsdCompact18 } from '../lib/format'
 import { useIndexer } from '../lib/useIndexer'
 import { FaqAccordion, HOME_FAQ } from '../components/Faq'
+import { handleSpotlightMove } from '../lib/spotlight'
 
 const MODULES = [
   {
@@ -63,7 +64,7 @@ function bigOrZero(value: unknown): bigint {
 
 function LiveStat({ label, value, loading, error }: { label: string; value: string; loading: boolean; error?: boolean }) {
   return (
-    <div className="stat-card">
+    <div className="stat-card spotlight">
       <span className="stat-label">{label}</span>
       {loading ? (
         <div className="skeleton" style={{ height: 25, width: '72%', marginTop: 8 }} aria-label="Loading" />
@@ -119,7 +120,7 @@ export default function HomePage() {
   const block = healthQ.data?.last_processed_block as string | undefined
 
   return (
-    <>
+    <div onPointerMove={handleSpotlightMove}>
       <section className="home-hero">
         <div className="home-copy">
           <span className="eyebrow">
@@ -173,7 +174,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <aside className="network-panel" aria-label="Network details">
+        <aside className="network-panel spotlight" aria-label="Network details">
           <div className="network-panel-head">
             <span className="eyebrow">Network</span>
             <span className="badge badge-ok">Live</span>
@@ -216,7 +217,7 @@ export default function HomePage() {
         </p>
         <div className="steps-grid">
           {STEPS.map((step, i) => (
-            <Link key={step.to} to={step.to} className="step-card">
+            <Link key={step.to} to={step.to} className="step-card spotlight">
               <span className="step-num" aria-hidden="true">{i + 1}</span>
               <h3>{step.title}</h3>
               <p>{step.description}</p>
@@ -235,12 +236,12 @@ export default function HomePage() {
             View all questions <ArrowUpRight size={12} />
           </Link>
         </div>
-        <FaqAccordion items={HOME_FAQ} />
+        <FaqAccordion items={HOME_FAQ} spotlight />
       </section>
 
       <section className="home-modules" aria-label="LiberSwap modules">
         {MODULES.map(({ to, label, icon: Icon, title, description }) => (
-          <Link key={to} to={to} className="module-card">
+          <Link key={to} to={to} className="module-card spotlight">
             <span className="module-icon">
               <Icon size={17} />
             </span>
@@ -252,6 +253,6 @@ export default function HomePage() {
           </Link>
         ))}
       </section>
-    </>
+    </div>
   )
 }

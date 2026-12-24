@@ -1355,3 +1355,56 @@ html.light .wallet-modal-backdrop { background: rgba(24, 24, 27, 0.34); }
   .faq-answer { padding: 0 14px 14px; }
   .faq-title { font-size: 19px; }
 }
+
+/* --- Cursor spotlight (home cards) ---
+   Soft violet glow from inside the card, centered on the cursor.
+   --mx/--my are written directly by handleSpotlightMove (lib/spotlight.ts).
+   Kept dim on purpose: text must stay fully readable. */
+.spotlight { position: relative; isolation: isolate; overflow: hidden; }
+.spotlight > * { position: relative; z-index: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .spotlight::before,
+  .spotlight::after {
+    content: ""; position: absolute; inset: 0; z-index: 0;
+    border-radius: inherit; pointer-events: none;
+    opacity: 0; transition: opacity 320ms ease;
+  }
+  /* inner glow */
+  .spotlight::before {
+    background: radial-gradient(
+      260px circle at var(--mx, 50%) var(--my, 50%),
+      color-mix(in srgb, var(--accent) 13%, transparent),
+      transparent 70%
+    );
+  }
+  html.light .spotlight::before {
+    background: radial-gradient(
+      260px circle at var(--mx, 50%) var(--my, 50%),
+      color-mix(in srgb, var(--accent) 8%, transparent),
+      transparent 70%
+    );
+  }
+  /* border sheen near the cursor */
+  .spotlight::after {
+    padding: 1px;
+    background: radial-gradient(
+      180px circle at var(--mx, 50%) var(--my, 50%),
+      color-mix(in srgb, var(--accent) 45%, transparent),
+      transparent 70%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .spotlight:hover::before,
+  .spotlight:hover::after { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spotlight::before,
+  .spotlight::after { display: none; }
+}
+/* let the glow show through the FAQ toggle instead of its flat hover fill */
+@media (hover: hover) and (pointer: fine) {
+  .faq-item.spotlight .faq-toggle:hover { background: transparent; }
+}
