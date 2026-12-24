@@ -739,6 +739,10 @@ html.light .wallet-visual-media .wallet-logo-light { display: block; }
 .wallet-send-card .field-label { margin: 4px 0 3px; }
 .wallet-send-card .input { height: 36px; }
 .wallet-send-head { justify-content: space-between; align-items: center; }
+.wallet-send-balance { border-bottom: 0; padding: 2px 0 0; }
+.wallet-amount-wrap { position: relative; }
+.wallet-amount-wrap .input { width: 100%; padding-right: 64px; box-sizing: border-box; }
+.wallet-max-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); height: 28px; padding: 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); }
 .sign-prompt { max-width: 460px; }
 .sign-approval {
   padding: 12px; border-radius: 8px; margin: 8px 0;

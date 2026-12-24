@@ -15,7 +15,8 @@ import { OFFLINE_MESSAGE } from '../../lib/bundler'
 import * as core from '../../lib/wallet/core'
 import { getTokens, subscribeTokens, type WalletToken } from '../../lib/wallet/tokens'
 import { buildAndSendUserOperation, counterfactualAddress, waitForReceipt } from '../../lib/wallet/userOperation'
-import { notifyWalletRefresh } from '../../lib/wallet/refresh'
+import { notifyWalletRefresh, WALLET_REFRESH_EVENT } from '../../lib/wallet/refresh'
+import { displayBalance, fullBalance } from '../../lib/wallet/formatBalance'
 
 const HOLD_MS = 1200
 
@@ -32,6 +33,8 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
   const [holdProgress, setHoldProgress] = useState(0)
   const [txHash, setTxHash] = useState('')
   const [feeEstimate, setFeeEstimate] = useState('—')
+  const [feeWei, setFeeWei] = useState<bigint | null>(null)
+  const [balances, setBalances] = useState<Record<string, bigint>>({})
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const holdInterval = useRef<ReturnType<typeof setInterval> | null>(null)
   const holdStart = useRef(0)
@@ -55,6 +58,7 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
       if (!alive) return
       const base = block.baseFeePerGas ?? 0n
       const feeWei = 7_600_000n * (base * 2n + 2_000_000_000n)
+      setFeeWei(feeWei)
       if (feeWei < 1_000_000_000_000n) setFeeEstimate('<0.000001 QMS')
       else {
         const raw = formatUnits(feeWei, 18)
@@ -64,6 +68,46 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
     })
     return () => { alive = false }
   }, [client, ecdsaAddress, mlPublicKeyHex])
+
+  useEffect(() => {
+    if (!client || !account) return
+    let alive = true
+    const load = () => {
+      void Promise.all(
+        tokens.map((item) =>
+          item.native
+            ? client.getBalance({ address: account })
+            : client.readContract({ address: item.address, abi: erc20Abi, functionName: 'balanceOf', args: [account] }),
+        ),
+      )
+        .then((values) => {
+          if (!alive) return
+          const next: Record<string, bigint> = {}
+          tokens.forEach((item, index) => { next[item.address.toLowerCase()] = values[index] })
+          setBalances(next)
+        })
+        .catch(() => {})
+    }
+    load()
+    window.addEventListener(WALLET_REFRESH_EVENT, load)
+    return () => {
+      alive = false
+      window.removeEventListener(WALLET_REFRESH_EVENT, load)
+    }
+  }, [client, account, tokens])
+
+  const selectedBalance = balances[token.address.toLowerCase()]
+
+  function fillMax() {
+    if (selectedBalance === undefined) return
+    // Native QMS: the smart account repays the UserOperation gas, so keep
+    // the estimated maximum fee back or a full-balance send would revert.
+    const spendable = token.native
+      ? selectedBalance - (feeWei ?? 0n)
+      : selectedBalance
+    setAmount(spendable > 0n ? formatUnits(spendable, token.decimals) : '0')
+    setError('')
+  }
 
   async function submit() {
     if (!client || !account || !ADDR.entryPointV07 || !ADDR.hybridFactory) return
@@ -143,6 +187,15 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
       <select id="send-token" className="input" value={tokenId} onChange={(event) => setTokenId(event.target.value)}>
         {tokens.map((item) => <option key={item.address} value={item.address}>{item.symbol}</option>)}
       </select>
+      <div className="kv wallet-send-balance">
+        <span>Balance</span>
+        <b
+          className="numbers"
+          title={selectedBalance !== undefined ? `${fullBalance(selectedBalance, token.decimals)} ${token.symbol}` : undefined}
+        >
+          {selectedBalance !== undefined ? `${displayBalance(selectedBalance, token.decimals)} ${token.symbol}` : '—'}
+        </b>
+      </div>
       <label className="field-label" htmlFor="send-destination">To address</label>
       <input
         id="send-destination"
@@ -152,14 +205,25 @@ export default function WalletTransactions({ ecdsaAddress, mlPublicKeyHex }: { e
         onChange={(event) => setDestination(event.target.value)}
       />
       <label className="field-label" htmlFor="send-amount">Amount ({token.symbol})</label>
-      <input
-        id="send-amount"
-        className="input numbers"
-        inputMode="decimal"
-        placeholder="0.0"
-        value={amount}
-        onChange={(event) => setAmount(event.target.value)}
-      />
+      <div className="wallet-amount-wrap">
+        <input
+          id="send-amount"
+          className="input numbers"
+          inputMode="decimal"
+          placeholder="0.0"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+        />
+        <button
+          type="button"
+          className="btn btn-ghost wallet-max-btn"
+          onClick={fillMax}
+          disabled={selectedBalance === undefined || selectedBalance === 0n}
+          title={token.native ? 'Fill balance minus estimated network fee' : 'Fill full balance'}
+        >
+          MAX
+        </button>
+      </div>
       <label className="field-label" htmlFor="send-reference">Reference (optional)</label>
       <input
         id="send-reference"

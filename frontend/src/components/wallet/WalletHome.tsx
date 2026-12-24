@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
-import { createPublicClient, erc20Abi, formatUnits, http, type Address, type Hex } from 'viem'
+import { createPublicClient, erc20Abi, http, type Address, type Hex } from 'viem'
 import { ADDR } from '../../lib/addresses'
 import { qmsTestnet, RPC_URL } from '../../lib/chain'
 import { counterfactualAddress } from '../../lib/wallet/userOperation'
 import * as core from '../../lib/wallet/core'
 import { addToken, getErc20Tokens, removeToken, subscribeTokens, type WalletToken } from '../../lib/wallet/tokens'
 import { WALLET_REFRESH_EVENT } from '../../lib/wallet/refresh'
+import { displayBalance, fullBalance } from '../../lib/wallet/formatBalance'
 
 const client = createPublicClient({ chain: qmsTestnet, transport: http(RPC_URL) })
 
 export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddress: Address; mlPublicKeyHex: Hex }) {
   const [tokens, setTokens] = useState<WalletToken[]>(getErc20Tokens())
-  const [balances, setBalances] = useState<Record<string, string>>({})
+  const [balances, setBalances] = useState<Record<string, bigint>>({})
   const [address, setAddress] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -36,9 +37,9 @@ export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddr
             ),
           )
           if (!alive) return
-          const next: Record<string, string> = {}
+          const next: Record<string, bigint> = {}
           tokens.forEach((token, index) => {
-            next[token.address.toLowerCase()] = formatUnits(values[index], token.decimals).slice(0, 10)
+            next[token.address.toLowerCase()] = values[index]
           })
           setBalances(next)
           setLoadError(false)
@@ -116,7 +117,12 @@ export default function WalletHome({ ecdsaAddress, mlPublicKeyHex }: { ecdsaAddr
             {loading && balances[token.address.toLowerCase()] === undefined ? (
               <div className="skeleton" style={{ height: 22, width: '60%', marginTop: 6 }} aria-label="Loading balance" />
             ) : (
-              <b className="stat-value">{balances[token.address.toLowerCase()] ?? '—'}</b>
+              <b
+                className="stat-value"
+                title={balances[token.address.toLowerCase()] !== undefined ? `${fullBalance(balances[token.address.toLowerCase()], token.decimals)} ${token.symbol}` : undefined}
+              >
+                {balances[token.address.toLowerCase()] !== undefined ? displayBalance(balances[token.address.toLowerCase()], token.decimals) : '—'}
+              </b>
             )}
             <div className="wallet-token-meta">
               <span className="numbers">{token.address.slice(0, 8)}…{token.address.slice(-6)}</span>
